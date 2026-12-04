@@ -200,6 +200,60 @@ export const TEMPLATES = [
       };
     },
   },
+
+  {
+    id: "cfg-tab-yaml",
+    title: "Won't boot after a one-line change",
+    fault_class: "file_config",
+    difficulty: 2,
+    build(seed) {
+      const r = rng(seed);
+      const app = r.pick(APPS);
+      const port = r.pick(PORTS);
+      const workers = r.pick([2, 4, 8]);
+      const cfg = `/etc/${app}/config.yml`;
+      const good = `server:\n  port: ${port}\n  workers: ${workers}\ndatabase:\n  addr: 127.0.0.1:5432\n`;
+      const broken = `server:\n  port: ${port}\n\tworkers: ${workers}\ndatabase:\n  addr: 127.0.0.1:5432\n`;
+      const world = prepareWorld({
+        files: {
+          "/etc/nginx/nginx.conf": nginxConf(`127.0.0.1:${port}`),
+          [cfg]: broken,
+          "/srv/deploy/CHANGELOG": `## today\n- ${app}: added server.workers=${workers} for the sale (edited on the box, PR to follow)\n`,
+          [`/srv/${app}/README.md`]: `# ${app}\n\nConfig: ${cfg} (YAML). Start with: run ${app}\n`,
+        },
+        bindings: {
+          ...nginxBindings(),
+          [`${app}.port`]: { file: cfg, template: "port: {value}" },
+          [`${app}.db`]: { file: cfg, template: "addr: {value}" },
+        },
+        hosts: { "shop.internal": "127.0.0.1" },
+        services: {
+          nginx: nginxService(["[t-001] nginx started"]),
+          [app]: { kind: "app", listen: `${app}.port`, reach: [{ key: `${app}.db` }], routes: appRoutes(app), running: false,
+            checks: [{ type: "file_not_contains", path: cfg, text: "\t", error: `yaml: line {line}: found character that cannot start any token (${cfg})` }],
+            logs: [`[t-003] error: yaml: line 3: found character that cannot start any token (${cfg})`, "[t-003] exited with status 1"] },
+          postgres: postgres(),
+        },
+      });
+      return {
+        template_id: this.id, seed, title: this.title, fault_class: this.fault_class, difficulty: this.difficulty,
+        brief: `Someone bumped a setting on the box an hour before the sale and ${app} stopped coming up.\nhttp://shop.internal/ is down. Get it serving again without losing their change.`,
+        world,
+        expected_state: { all: [
+          { type: "http", url: "http://shop.internal/", status: 200 },
+          { type: "file_contains", path: cfg, text: `workers: ${workers}` },
+        ] },
+        reference_fix: [`write ${cfg}\n${good}`, `run ${app}`],
+        solver: ["curl -i http://shop.internal/", "ps", `logs ${app}`, `cat -A ${cfg}`, `write ${cfg}\n${good}`, `run ${app}`, "curl http://shop.internal/", "submit"],
+        hint_ladder: [
+          `Read ${app}'s logs: they name a line in ${cfg}. Try cat -A to see characters you can't normally see.`,
+          `Line 3 is indented with a tab, which YAML forbids. Rewrite the file with spaces (keep workers: ${workers}) and start ${app}.`,
+        ],
+        root_cause: `The hand edit indented "workers: ${workers}" in ${cfg} with a tab. YAML forbids tabs for indentation, so ${app} fails to parse its config at startup and exits; nginx has nothing to forward to.`,
+        root_cause_keywords: ["tab", "yaml", "indent", "line 3", "config.yml", "workers"],
+      };
+    },
+  },
 ];
 
 export function templateById(id) {
