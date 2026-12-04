@@ -149,6 +149,57 @@ export const TEMPLATES = [
       };
     },
   },
+
+  {
+    id: "proc-port-squatter",
+    title: "Something is answering, but it isn't us",
+    fault_class: "process",
+    difficulty: 2,
+    build(seed) {
+      const r = rng(seed);
+      const app = r.pick(APPS);
+      const port = r.pick(PORTS);
+      const legacy = `legacy-${app}`;
+      const env = `/etc/${app}/${app}.env`;
+      const world = prepareWorld({
+        files: {
+          "/etc/nginx/nginx.conf": nginxConf(`127.0.0.1:${port}`),
+          [env]: `LISTEN_ADDR=0.0.0.0:${port}\nVERSION=v2\n`,
+          [`/etc/${legacy}/legacy.conf`]: `# ${legacy} (v1). Deprecated: replaced by ${app} v2, see OPS-207.\nbind = 0.0.0.0:${port}\n`,
+          "/srv/ops/RUNBOOK.md": `# Runbook\n\n- ${app} v2 replaced ${legacy} in March (OPS-207). ${legacy} must not run anywhere.\n- The host was rebooted last night for kernel patches. Services with autostart came back on their own.\n`,
+          [`/etc/systemd/autostart`]: `nginx\n${legacy}\npostgres\n`,
+        },
+        bindings: {
+          ...nginxBindings(),
+          [`${app}.listen`]: { file: env, template: "LISTEN_ADDR={value}" },
+          [`${legacy}.bind`]: { file: `/etc/${legacy}/legacy.conf`, template: "bind = {value}" },
+        },
+        hosts: { "shop.internal": "127.0.0.1" },
+        services: {
+          nginx: nginxService(["[t-001] nginx started"]),
+          [legacy]: { kind: "app", listen: `${legacy}.bind`, running: true,
+            response: { status: 410, body: `${legacy} v1: this API is deprecated` }, logs: ["[t-001] autostart: listening on 0.0.0.0:" + port] },
+          [app]: { kind: "app", listen: `${app}.listen`, routes: appRoutes(app), running: false,
+            logs: ["[t-002] error: listen tcp 0.0.0.0:" + port + ": bind: address already in use", "[t-002] exited with status 1"] },
+          postgres: postgres(),
+        },
+      });
+      return {
+        template_id: this.id, seed, title: this.title, fault_class: this.fault_class, difficulty: this.difficulty,
+        brief: `Since last night's reboot, http://shop.internal/ answers, but with the wrong thing: customers see a\n"deprecated" message. The current ${app} (v2) should be serving. Fix it.`,
+        world,
+        expected_state: { all: [{ type: "http", url: "http://shop.internal/", status: 200, body_contains: "v2" }] },
+        reference_fix: [`stop ${legacy}`, `run ${app}`],
+        solver: ["curl -i http://shop.internal/", "ps", `logs ${app}`, "cat /srv/ops/RUNBOOK.md", `stop ${legacy}`, `run ${app}`, "curl http://shop.internal/", "submit"],
+        hint_ladder: [
+          `What is actually listening on port ${port}? Compare ps with what ${app}'s logs say.`,
+          `${legacy} came back after the reboot (autostart) and took ${app}'s port. The runbook says it must not run.`,
+        ],
+        root_cause: `After the reboot, ${legacy} (deprecated v1) autostarted and bound 0.0.0.0:${port}. ${app} v2 then failed with "address already in use", so nginx forwards to the legacy service.`,
+        root_cause_keywords: [legacy, "autostart", "reboot", "address already in use", "port", String(port)],
+      };
+    },
+  },
 ];
 
 export function templateById(id) {
