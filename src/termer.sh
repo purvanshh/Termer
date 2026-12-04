@@ -89,3 +89,159 @@ shell_loop() {
     esac
   done
 }
+
+# Prints why an answer was refused (and how to fix it), and returns 1 if it looks like junk.
+check_answer() {
+  local i=$1 v="$2" what lv n w letters vowels nonspace j t count domain m
+  [ -z "$v" ] && return 0
+  what=$(lower "${LABEL[$i]}")
+  lv=$(lower "$v")
+  n=${#v}
+  if [ "$n" -lt "${MIN[$i]}" ]; then
+    echo "Too short: that's $n character$([ "$n" = 1 ] || echo s), and this one needs at least ${MIN[$i]}. Tell us a bit more."; return 1
+  fi
+  w=$(words "$v")
+  if [ "$w" -lt "${MINW[$i]}" ]; then
+    echo "Too short: that's $w word$([ "$w" = 1 ] || echo s), and this one needs at least ${MINW[$i]}."; return 1
+  fi
+
+  case "${TYPE[$i]}" in
+    name)
+      if case "$JUNK" in *" $lv "*) true ;; *) false ;; esac; then
+        echo "\"$v\" looks like a placeholder, not a real $what."; return 1
+      fi
+      if ! printf '%s' "$v" | grep -q '[[:alpha:]]'; then echo "A $what needs letters. \"$v\" has none."; return 1; fi
+      if printf '%s' "$v" | grep -Eq '@|https?:'; then echo "Just your $what here, without emails or links."; return 1; fi
+      if printf '%s' "$v" | grep -Eq '[0-9]{3,}'; then echo "A $what shouldn't contain long numbers."; return 1; fi ;;
+    email)
+      if ! valid_email "$v"; then echo "That isn't a valid email address. It should look like name@example.com, with no spaces."; return 1; fi
+      domain=$(lower "${v##*@}")
+      case "$DISPOSABLE" in *" $domain "*)
+        echo "Temporary inboxes like $domain aren't accepted. Use an email you'll check, because that's where we'll reply."; return 1 ;;
+      esac ;;
+    links)
+      set -f; count=0
+      for t in $v; do
+        count=$((count+1))
+        if ! printf '%s' "$t" | grep -Eq '^(@[A-Za-z0-9_.-]{1,40}|(https?://)?[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/[^[:space:]]*)?)$'; then
+          set +f
+          echo "\"$(clip "$t" 30)\" isn't a link or @handle. Use links like github.com/you or handles like @you, separated by spaces."; return 1
+        fi
+      done
+      set +f
+      if [ "$count" -gt "$MAX_LINKS" ]; then echo "That's $count links, and the limit is $MAX_LINKS. Keep your best ones."; return 1; fi ;;
+  esac
+
+  if [ "${PROSE[$i]}" = 1 ]; then
+    if case "$JUNK" in *" $lv "*) true ;; *) false ;; esac; then
+      echo "\"$v\" reads like a placeholder, not an answer. Short is fine, but tell us something real."; return 1
+    fi
+    if printf '%s' "$v" | grep -q '\(.\)\1\{4,\}'; then
+      echo "The same character is repeated 5 or more times in a row, which looks like filler. Try again?"; return 1
+    fi
+    m=$(printf '%s' "$lv" | grep -Eo 'asdf|qwert|zxcv|hjkl|lorem ipsum' | head -1)
+    if [ -n "$m" ]; then echo "\"$m\" looks like keyboard mashing or placeholder text. Give us a real answer."; return 1; fi
+    if is_ascii "$v"; then
+      letters=$(printf '%s' "$v" | tr -cd 'A-Za-z' | wc -c | tr -d ' ')
+      nonspace=$(printf '%s' "$v" | tr -d ' \t' | wc -c | tr -d ' ')
+      if [ $((letters * 2)) -lt "$nonspace" ]; then
+        echo "That's mostly symbols or numbers. Answer in words, please."; return 1
+      fi
+      if [ "$letters" -ge 20 ]; then
+        vowels=$(printf '%s' "$v" | tr -cd 'AEIOUaeiou' | wc -c | tr -d ' ')
+        if [ $((vowels * 100)) -lt $((letters * 15)) ] || [ $((vowels * 100)) -gt $((letters * 70)) ]; then
+          echo "That doesn't read like real words (the mix of letters looks random). If it's full of technical terms, add a few plain words around them."; return 1
+        fi
+      fi
+    fi
+    for ((j = 0; j < TOTAL; j++)); do
+      [ "$j" = "$i" ] && continue
+      [ "${PROSE[$j]}" = 1 ] || continue
+      if [ -n "${ANSWERS[$j]:-}" ] && [ "$(lower "${ANSWERS[$j]}")" = "$lv" ]; then
+        echo "That's the same answer you gave for \"${LABEL[$j]}\". Each question needs its own answer."; return 1
+      fi
+    done
+  fi
+  return 0
+}
+
+# ── Intake ───────────────────────────────────────────────────────
+ask_step() {
+  local i=$1 val key len k o msg
+  local opts=()
+  echo
+  dim "$(printf '%d of %d' $((i+1)) "$TOTAL")"
+  printf '%s%s%s\n' "$B" "${PROMPT[$i]}" "$N"
+  [ -n "${HINT[$i]}" ] && dim "${HINT[$i]}"
+
+  if [ "${TYPE[$i]}" = choice ]; then
+    IFS='|' read -r -a opts <<< "${OPT[$i]}"
+    k=1
+    for o in "${opts[@]}"; do
+      printf '  %s%d%s  %s\n' "$A" "$k" "$N" "$o"
+      k=$((k+1))
+    done
+    while :; do
+      key=""
+      printf '%s›%s ' "$A" "$N"
+      IFS= read -r -n 1 key || stop
+      echo
+      case "$key" in
+        [1-9]) if [ "$key" -le "${#opts[@]}" ]; then val="${opts[$((key-1))]}"; break; fi ;;
+      esac
+      err "That key isn't one of the options. Press a number from 1 to ${#opts[@]}."
+    done
+  else
+    while :; do
+      val=""
+      IFS= read -r -e -p "› " val || stop
+      val=$(trim "$val")
+      len=${#val}
+      if [ -z "$val" ]; then
+        [ "${REQ[$i]}" = 1 ] && { err "This one needs an answer."; continue; }
+        break
+      fi
+      if [ "$len" -gt "${LIMIT[$i]}" ]; then err "Too long: that's $len characters, and the limit is ${LIMIT[$i]}. Trim it down."; continue; fi
+      if ! msg=$(check_answer "$i" "$val"); then err "$msg"; continue; fi
+      break
+    done
+  fi
+  ANSWERS[$i]="$val"
+}
+
+review() {
+  local i v choice
+  while :; do
+    echo
+    printf '%s%s%s\n\n' "$B" "$MSG_REVIEW_TITLE" "$N"
+    for ((i = 0; i < TOTAL; i++)); do
+      v="${ANSWERS[$i]:-}"
+      if [ -z "$v" ]; then v="${D}(skipped)${N}"; else v=$(clip "$v" 48); fi
+      printf '  %s%2d%s  %-18s %s\n' "$A" $((i+1)) "$N" "$(clip "${LABEL[$i]}" 18)" "$v"
+    done
+    echo
+    dim "$MSG_REVIEW_HINT"
+    choice=""
+    IFS= read -r -p "› " choice || stop
+    choice=$(trim "$choice")
+    [ -z "$choice" ] && return
+    case "$choice" in
+      *[!0-9]*) err "Type a number, or just press Enter to continue." ;;
+      *) if [ "$choice" -ge 1 ] && [ "$choice" -le "$TOTAL" ]; then ask_step $((choice-1)); else err "Pick a number from 1 to $TOTAL."; fi ;;
+    esac
+  done
+}
+
+consent() {
+  local yn=""
+  echo
+  printf '%sBefore you start%s\n' "$B" "$N"
+  consent_text
+  echo
+  printf 'Do you agree and want to start? [y/N] '
+  IFS= read -r -n 1 yn || stop
+  echo
+  case "$yn" in y|Y) return 0 ;; esac
+  say "No problem. Nothing was recorded."
+  exit 0
+}
