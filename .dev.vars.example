@@ -1,0 +1,28 @@
+# Local settings for `npm run dev`. Copy to .dev.vars (it's gitignored).
+# In production, set these with `npx wrangler secret put <NAME>` instead.
+
+# Signs session tokens and proof-of-work puzzles. Any long random string.
+TERMER_SECRET=local-dev-only-change-me
+
+# Unlocks the dashboard at /admin and the /api endpoints. Any long random string.
+ADMIN_TOKEN=local-admin-change-me
+
+# Claude API key. Without it Termer runs in mock mode: deterministic stand-ins for the
+# assistant, judge, generator and improver, so everything works offline.
+# ANTHROPIC_API_KEY=sk-ant-...
+
+# Optional: route Claude calls through a proxy such as Cloudflare AI Gateway.
+# ANTHROPIC_BASE_URL=https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic
+
+# Optional model overrides per tier (defaults: haiku-5-5 / sonnet-5-5 / opus-5-5 / opus-5-5).
+# MODEL_ASK=claude-haiku-5-5
+# MODEL_GENERATE=claude-sonnet-5-5
+# MODEL_JUDGE=claude-opus-5-5
+# MODEL_IMPROVE=claude-opus-5-5
+
+# Optional: POST a JSON row here whenever a session is scored (ATS / Slack / Zapier).
+# RESULTS_WEBHOOK_URL=https://example.com/hooks/termer
+
+# Local testing: no proof-of-work, generous rate limit.
+ARENA_POW_DIGITS=0
+ARENA_SESSIONS_PER_HOUR=1000
