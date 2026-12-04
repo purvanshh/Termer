@@ -96,6 +96,59 @@ export const TEMPLATES = [
       };
     },
   },
+
+  {
+    id: "net-db-moved",
+    title: "Healthy process, sick service",
+    fault_class: "networking",
+    difficulty: 3,
+    build(seed) {
+      const r = rng(seed);
+      const app = r.pick(APPS);
+      const port = r.pick(PORTS);
+      const dbPort = r.pick([5433, 5434, 6432]);
+      const env = `/etc/${app}/${app}.env`;
+      const world = prepareWorld({
+        files: {
+          "/etc/nginx/nginx.conf": nginxConf(`127.0.0.1:${port}`),
+          [env]: `# ${app} runtime settings, read at startup\nLISTEN_ADDR=0.0.0.0:${port}\nDB_ADDR=127.0.0.1:5432\nPOOL_SIZE=10\n`,
+          "/etc/postgresql/postgresql.conf": `# PostgreSQL 16\nlisten_addresses = '127.0.0.1'\nport = ${dbPort}\nmax_connections = 100\n`,
+          "/srv/ops/CHANGELOG": `## this week\n- postgres: upgraded 15 → 16 (OPS-311). New cluster came up on port ${dbPort} so both could run side by side; old cluster removed.\n- ${app}: no changes\n`,
+          [`/srv/${app}/README.md`]: `# ${app}\n\nBehind nginx at shop.internal. Needs postgres (DB_ADDR in ${env}).\nGET /health checks the database connection.\n`,
+        },
+        bindings: {
+          ...nginxBindings(),
+          [`${app}.listen`]: { file: env, template: "LISTEN_ADDR={value}" },
+          [`${app}.db`]: { file: env, template: "DB_ADDR={value}" },
+          [`${app}.pool_size`]: { file: env, template: "POOL_SIZE={value}" },
+          "postgres.port": { file: "/etc/postgresql/postgresql.conf", template: "port = {value}" },
+        },
+        hosts: { "shop.internal": "127.0.0.1" },
+        services: {
+          nginx: nginxService(["[t-001] nginx started"]),
+          [app]: { kind: "app", listen: `${app}.listen`, reach: [{ key: `${app}.db`, error: "db ping failed: dial tcp {addr}: connect: connection refused" }],
+            routes: appRoutes(app), running: true,
+            logs: ["[t-001] listening on 0.0.0.0:" + port, "[t-004] db ping failed: dial tcp 127.0.0.1:5432: connect: connection refused", "[t-004] GET /health 503"] },
+          postgres: { ...postgres("postgres.port"), logs: [`[t-003] listening on IPv4 address "127.0.0.1", port ${dbPort}`, "[t-003] database system is ready to accept connections"] },
+        },
+      });
+      return {
+        template_id: this.id, seed, title: this.title, fault_class: this.fault_class, difficulty: this.difficulty,
+        brief: `Monitoring says http://shop.internal/health has been failing since the database upgrade, but ${app}\nis "running" and nobody touched it. Make /health answer 200 again.`,
+        world,
+        expected_state: { all: [{ type: "http", url: "http://shop.internal/health", status: 200, body_contains: "ok" }] },
+        reference_fix: [`set ${app}.db 127.0.0.1:${dbPort}`, `run ${app}`],
+        solver: ["curl -i http://shop.internal/health", "ps", `logs ${app}`, `cat ${env}`, "cat /etc/postgresql/postgresql.conf",
+          `set ${app}.db 127.0.0.1:${dbPort}`, `run ${app}`, "curl http://shop.internal/health", "submit"],
+        hint_ladder: [
+          `${app}'s logs say why /health fails. Where does ${app} think the database is, and where is it actually listening?`,
+          `postgres moved to port ${dbPort} in the upgrade; ${app}'s DB_ADDR still says 5432. ${app} reads config only at startup.`,
+        ],
+        root_cause: `The postgres 16 upgrade moved the database to port ${dbPort}, but ${app}'s DB_ADDR still points at 127.0.0.1:5432. ${app} is up but can't reach the database, so /health returns 503.`,
+        root_cause_keywords: ["db_addr", "5432", String(dbPort), "postgres", "port", "upgrade"],
+      };
+    },
+  },
 ];
 
 export function templateById(id) {
