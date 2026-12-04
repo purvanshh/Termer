@@ -131,3 +131,239 @@ function findListener(world, target, except) {
   }
   return null;
 }
+
+// ── service lifecycle ──
+function log(world, svc, line) {
+  svc.logs = svc.logs || [];
+  svc.logs.push(`[t+${String(world.clock).padStart(3, "0")}] ${line}`);
+  if (svc.logs.length > 200) svc.logs.splice(0, svc.logs.length - 200);
+}
+
+function lineOf(content, text) {
+  const i = String(content ?? "").split("\n").findIndex((l) => l.includes(text));
+  return i < 0 ? "?" : String(i + 1);
+}
+
+function fill(msg, vars) {
+  return String(msg || "").replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+}
+
+// Returns an error string if the check fails, otherwise null.
+function runCheck(world, c) {
+  const content = c.path !== undefined ? world.files[c.path] : undefined;
+  const value = c.key !== undefined ? readConfig(world, c.key) : undefined;
+  const vars = { path: c.path, key: c.key, value: value ?? "", text: c.text };
+  switch (c.type) {
+    case "file_exists":
+      return content === undefined ? fill(c.error || "open {path}: no such file or directory", vars) : null;
+    case "file_contains":
+      if (content === undefined) return fill(`open {path}: no such file or directory`, vars);
+      return content.includes(c.text) ? null : fill(c.error || "{path}: missing {text}", vars);
+    case "file_not_contains":
+      if (content === undefined) return fill(`open {path}: no such file or directory`, vars);
+      return content.includes(c.text) ? fill(c.error || "{path}: unexpected {text}", { ...vars, line: lineOf(content, c.text) }) : null;
+    case "config_present":
+      return value === undefined || value === "" ? fill(c.error || "missing required setting {key}", vars) : null;
+    case "config_matches": {
+      if (value === undefined) return fill(c.error || "missing required setting {key}", vars);
+      let re;
+      try { re = new RegExp(c.pattern); } catch { return null; }
+      return re.test(unquote(value)) ? null : fill(c.error || "invalid value for {key}: {value}", vars);
+    }
+    default:
+      return null;
+  }
+}
+
+function reachError(world, svc, r, name) {
+  const v = seen(world, svc, r.key);
+  const addr = parseAddr(v);
+  const vars = { key: r.key, value: v ?? "", addr: addr ? fmtAddr(addr) : String(v ?? "") };
+  if (!addr) return fill(r.error || "invalid address for {key}: {value}", vars);
+  if (!findListener(world, addr, name)) return fill(r.error || "dial tcp {addr}: connect: connection refused", vars);
+  return null;
+}
+
+export function startService(world, name) {
+  const svc = world.services[name];
+  if (!svc) return { ok: false, output: `run: no such service: ${name}. Try ps.` };
+  world.clock++;
+  const wasRunning = svc.running;
+  if (wasRunning) log(world, svc, "received SIGTERM, shutting down");
+  svc.running = false;
+
+  const fail = (err) => {
+    log(world, svc, `error: ${err}`);
+    log(world, svc, "exited with status 1");
+    return { ok: false, output: `${name} failed to start: ${err}\n(see: logs ${name})` };
+  };
+
+  for (const c of svc.checks || []) {
+    const err = runCheck(world, c);
+    if (err) return fail(err);
+  }
+  const addr = listenAddr(world, { ...svc, running: false });
+  if (!addr) {
+    const raw = world.bindings?.[svc.listen] ? readConfig(world, svc.listen) : svc.listen;
+    return fail(`invalid listen address "${raw ?? ""}"${world.bindings?.[svc.listen] ? ` (${svc.listen})` : ""}`);
+  }
+  for (const [other, o] of Object.entries(world.services)) {
+    if (other === name || !o.running) continue;
+    if (overlaps(listenAddr(world, o), addr)) return fail(`listen tcp ${fmtAddr(addr)}: bind: address already in use`);
+  }
+  for (const r of svc.reach || []) {
+    if (r.at !== "start") continue;
+    const err = reachError(world, { ...svc, running: false }, r, name);
+    if (err) return fail(err);
+  }
+  const loaded = {};
+  for (const k of [svc.listen, svc.upstream, ...(svc.reach || []).map((r) => r.key)]) {
+    if (k && world.bindings?.[k]) loaded[k] = readConfig(world, k);
+  }
+  svc.loaded = loaded;
+  svc.running = true;
+  log(world, svc, `listening on ${fmtAddr(addr)}`);
+  if (svc.upstream) log(world, svc, `upstream ${loaded[svc.upstream] ?? "(unset)"}`);
+  return { ok: true, output: `${name} ${wasRunning ? "restarted" : "started"} on ${fmtAddr(addr)}` };
+}
+
+export function stopService(world, name) {
+  const svc = world.services[name];
+  if (!svc) return { ok: false, output: `stop: no such service: ${name}. Try ps.` };
+  if (!svc.running) return { ok: true, output: `${name} is not running`, unchanged: true };
+  world.clock++;
+  svc.running = false;
+  log(world, svc, "received SIGTERM, shutting down");
+  return { ok: true, output: `${name} stopped` };
+}
+
+// ── HTTP ──
+export function parseUrl(raw) {
+  let s = String(raw || "").trim();
+  if (!s) return null;
+  if (!/^[a-z]+:\/\//i.test(s)) s = "http://" + s;
+  const m = s.match(/^(https?):\/\/([^/:?#]+)(?::(\d+))?([^?#]*)?/i);
+  if (!m) return null;
+  const port = m[3] ? Number(m[3]) : m[1].toLowerCase() === "https" ? 443 : 80;
+  return { scheme: m[1].toLowerCase(), host: m[2], port, path: m[4] || "/" };
+}
+
+// Takes the config snapshot for services that are already running when the world boots.
+export function prepareWorld(world) {
+  world.clock = world.clock || 0;
+  world.hosts = world.hosts || {};
+  for (const svc of Object.values(world.services)) {
+    svc.logs = svc.logs || [];
+    svc.running = !!svc.running;
+    if (svc.running && !svc.loaded) {
+      svc.loaded = {};
+      for (const k of [svc.listen, svc.upstream, ...(svc.reach || []).map((r) => r.key)]) {
+        if (k && world.bindings?.[k]) svc.loaded[k] = readConfig(world, k);
+      }
+    }
+  }
+  return world;
+}
+
+function respond(world, name, svc, path, depth) {
+  if (svc.http === false || svc.kind === "db") return { status: 0, error: "curl: (52) Empty reply from server" };
+  if (svc.kind === "proxy" && svc.upstream) {
+    const upRaw = seen(world, svc, svc.upstream);
+    const up = parseAddr(upRaw);
+    const hit = up && depth < 4 ? findListener(world, up, name) : null;
+    if (!hit || hit[1].http === false || hit[1].kind === "db") {
+      log(world, svc, `connect() failed (111: Connection refused) while connecting to upstream ${upRaw ?? "(unset)"}`);
+      return { status: 502, body: "<html><center><h1>502 Bad Gateway</h1></center><hr><center>nginx</center></html>", server: "nginx" };
+    }
+    const r = respond(world, hit[0], hit[1], path, depth + 1);
+    return { ...r, server: r.server || "nginx" };
+  }
+  for (const r of svc.reach || []) {
+    if (r.at === "start") continue;
+    const err = reachError(world, svc, r, name);
+    if (err) {
+      log(world, svc, `GET ${path} 503 (${err})`);
+      return { status: 503, body: JSON.stringify({ error: err }) };
+    }
+  }
+  const route = svc.routes?.[path] || svc.response;
+  if (!route) return { status: 404, body: "not found" };
+  return { status: route.status ?? 200, body: route.body ?? "" };
+}
+
+const REASONS = { 200: "OK", 201: "Created", 204: "No Content", 301: "Moved Permanently", 302: "Found", 400: "Bad Request",
+  401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 500: "Internal Server Error", 502: "Bad Gateway",
+  503: "Service Unavailable", 504: "Gateway Timeout" };
+
+// Returns { status, body, server } or { error } (connection refused). status 0 means no response.
+export function http(world, rawUrl) {
+  const u = parseUrl(rawUrl);
+  if (!u) return { status: 0, error: `curl: (3) URL rejected: Malformed input to a URL function` };
+  if (u.scheme === "https") return { status: 0, error: `curl: (35) TLS is not set up in this environment. Use http://` };
+  const target = { host: u.host, port: u.port };
+  if (!LOCAL.has(u.host) && !world.hosts?.[u.host] && !/^\d+\.\d+\.\d+\.\d+$/.test(u.host)) {
+    return { status: 0, error: `curl: (6) Could not resolve host: ${u.host}` };
+  }
+  const hit = findListener(world, target);
+  if (!hit) return { status: 0, error: `curl: (7) Failed to connect to ${u.host} port ${u.port}: Connection refused` };
+  return respond(world, hit[0], hit[1], u.path, 0);
+}
+
+export function statusLine(status) {
+  return `HTTP/1.1 ${status} ${REASONS[status] || ""}`.trim();
+}
+
+// ── listing helpers used by commands ──
+export function listDir(world, path, { all = false, long = false } = {}) {
+  const p = normPath(path);
+  if (world.files[p] !== undefined) return { ok: true, output: long ? lsLine(p.split("/").pop(), world.files[p]) : p };
+  if (p !== "/" && !isDir(world, p)) return { ok: false, output: `ls: cannot access '${path}': No such file or directory` };
+  const prefix = p === "/" ? "/" : p + "/";
+  const names = new Map();
+  for (const f of Object.keys(world.files)) {
+    if (!f.startsWith(prefix)) continue;
+    const rest = f.slice(prefix.length);
+    const [head, ...tail] = rest.split("/");
+    names.set(head, tail.length ? "dir" : f);
+  }
+  const entries = [...names.entries()].filter(([n]) => all || !n.startsWith(".")).sort(([a], [b]) => a.localeCompare(b));
+  if (long) {
+    const rows = entries.map(([n, kind]) => (kind === "dir" ? `drwxr-xr-x  -     ${n}/` : lsLine(n, world.files[kind])));
+    return { ok: true, output: (all ? ["drwxr-xr-x  -     ./", "drwxr-xr-x  -     ../"] : []).concat(rows).join("\n") };
+  }
+  const shown = entries.map(([n, kind]) => (kind === "dir" ? n + "/" : n));
+  return { ok: true, output: (all ? [".", "..", ...shown] : shown).join("  ") };
+}
+
+function lsLine(name, content) {
+  return `-rw-r--r--  ${String(content.length).padEnd(5)} ${name}`;
+}
+
+export function walk(world, path) {
+  const p = normPath(path);
+  if (world.files[p] !== undefined) return [p];
+  const prefix = p === "/" ? "/" : p + "/";
+  return Object.keys(world.files).filter((f) => f.startsWith(prefix)).sort();
+}
+
+export function isDirectory(world, path) {
+  const p = normPath(path);
+  return world.files[p] === undefined && (p === "/" || isDir(world, p));
+}
+
+export function psTable(world) {
+  const rows = [["NAME", "STATUS", "LISTEN"]];
+  for (const [name, svc] of Object.entries(world.services)) {
+    const a = svc.running ? listenAddr(world, svc) : null;
+    rows.push([name, svc.running ? "running" : "stopped", a ? fmtAddr(a) : "-"]);
+  }
+  const w0 = Math.max(...rows.map((r) => r[0].length)) + 2;
+  return rows.map((r) => r[0].padEnd(w0) + r[1].padEnd(10) + r[2]).join("\n");
+}
+
+// A canonical, comparable snapshot of what matters for verification and determinism.
+export function worldFingerprint(world) {
+  const services = {};
+  for (const [n, s] of Object.entries(world.services)) services[n] = { running: !!s.running, loaded: s.loaded || {} };
+  return { files: world.files, services };
+}
