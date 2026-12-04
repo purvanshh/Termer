@@ -245,3 +245,187 @@ consent() {
   say "No problem. Nothing was recorded."
   exit 0
 }
+
+# ── Talking to the server ────────────────────────────────────────
+# Sets CODE (HTTP status, 000 if unreachable) and BODY.
+http() {
+  local resp
+  resp=$(curl -sS -m "$1" -A "termer/1" -w "${NL}%{http_code}" "${@:2}" 2>/dev/null) || true
+  [ -z "$resp" ] && resp="${NL}000"
+  CODE="${resp##*$NL}"
+  BODY="${resp%$NL*}"
+  case "$CODE" in [0-9][0-9][0-9]) ;; *) CODE=000 ;; esac
+}
+
+sha_hex() {
+  if command -v openssl >/dev/null 2>&1; then printf '%s' "$1" | openssl dgst -sha256 2>/dev/null | sed 's/^.*= *//'
+  elif command -v sha256sum >/dev/null 2>&1; then printf '%s' "$1" | sha256sum | cut -d' ' -f1
+  else printf '%s' "$1" | shasum -a 256 | cut -d' ' -f1; fi
+}
+
+# A small proof of work before a session is created, so scripts can't mass-provision sessions.
+solve_pow() {
+  local nonce digits zeros i h
+  http 15 "$API/arena/pow"
+  [ "$CODE" = 200 ] || return 1
+  nonce=${BODY%% *}; digits=${BODY##* }
+  case "$digits" in ''|*[!0-9]*) return 1 ;; esac
+  zeros=""
+  i=0; while [ "$i" -lt "$digits" ]; do zeros="${zeros}0"; i=$((i+1)); done
+  i=0
+  while :; do
+    h=$(sha_hex "$nonce:$i")
+    case "$h" in "$zeros"*) POW="$nonce:$i"; return 0 ;; esac
+    i=$((i+1))
+    [ "$i" -gt 500000 ] && return 1
+  done
+}
+
+create_session() {
+  local args=() i first tag
+  for ((i = 0; i < TOTAL; i++)); do args+=(--data-urlencode "${KEYS[$i]}=${ANSWERS[$i]:-}"); done
+  args+=(
+    --data-urlencode "mode=$MODE"
+    --data-urlencode "role=$ROLE"
+    --data-urlencode "idem=$IDEM"
+    --data-urlencode "pow=$POW"
+    --data-urlencode "consent=1"
+    --data-urlencode "commands=$CMDS"
+    --data-urlencode "eggs=$EGGS"
+    --data-urlencode "total=$(( $(date +%s) - START ))"
+    --data-urlencode "os=$(uname -s 2>/dev/null)"
+    --data-urlencode "term=${TERM:-}"
+    --data-urlencode "cols=$(tput cols 2>/dev/null || echo)"
+  )
+  http 30 -X POST "$API/arena/session" "${args[@]}"
+  [ "$CODE" = 200 ] || return 1
+  first=${BODY%%"$NL"*}
+  read -r tag SID STOKEN <<< "$first"
+  [ "$tag" = SESSION ] && [ -n "$SID" ] && [ -n "$STOKEN" ] || { CODE=500; BODY="The server sent something unexpected."; return 1; }
+  BODY=${BODY#*"$NL"}
+  return 0
+}
+
+send() {
+  http 120 -X POST "$API/arena/s/$SID/cmd" -H "authorization: Bearer $STOKEN" --data-urlencode "input=$1" --data-urlencode "cseq=$2"
+}
+
+show() {
+  case "$1" in
+    PASS*) printf '%s%s%s\n' "$G$B" "$1" "$N" ;;
+    FAIL*) printf '%s%s%s\n' "$R" "$1" "$N" ;;
+    "") ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+arena_loop() {
+  local raw cmd lc payload line yn tries cseq=0
+  set -o history 2>/dev/null || true
+  trap 'printf "\n%s(Ctrl-C does nothing here. Type quit to end the session.)%s\n" "$D" "$N"' INT
+  while :; do
+    raw=""
+    IFS= read -r -e -p "${A}arena${N} \$ " raw || raw="quit"
+    cmd=$(trim "$raw")
+    [ -z "$cmd" ] && continue
+    history -s "$cmd" 2>/dev/null || true
+    lc=$(lower "${cmd%% *}")
+    payload="$cmd"
+    case "$lc" in
+      clear) clear 2>/dev/null || printf '\n\n'; continue ;;
+      write|explain)
+        dim "Type the content. Finish with a line containing just a period (.)"
+        while IFS= read -r -p "  > " line; do
+          [ "$line" = "." ] && break
+          payload="$payload$NL$line"
+        done ;;
+      quit|exit)
+        printf 'End the session now? [y/N] '
+        yn=""; IFS= read -r -n 1 yn || yn=y; echo
+        case "$yn" in y|Y) payload=quit ;; *) continue ;; esac ;;
+      ask) dim "asking the assistant…" ;;
+    esac
+    cseq=$((cseq+1))
+    tries=0
+    while :; do
+      send "$payload" "$cseq"
+      case "$CODE" in
+        200) show "$BODY"; break ;;
+        410) show "$BODY"; return 0 ;;
+        401|403|404) err "$(clip "$BODY" 300)"; return 1 ;;
+        000|5*)
+          tries=$((tries+1))
+          if [ "$tries" -ge 3 ]; then
+            err "Can't reach Termer right now. Your session is saved on the server."
+            printf 'Press Enter to retry, or q to leave (you can resume within the time limit). '
+            yn=""; IFS= read -r -n 1 yn || yn=q; echo
+            case "$yn" in q|Q) exit 1 ;; esac
+            tries=0
+          else
+            sleep 1
+          fi ;;
+        *) err "$(clip "$BODY" 300)"; break ;;
+      esac
+    done
+  done
+}
+
+start_arena() {
+  consent
+  if [ "$MODE" = hiring ]; then
+    dim "$MSG_FIRST"
+    local s
+    for ((s = 0; s < TOTAL; s++)); do ask_step "$s"; done
+  else
+    local e=""
+    echo
+    dim "$MSG_PRACTICE_EMAIL"
+    while :; do
+      e=""
+      IFS= read -r -e -p "› " e || stop
+      e=$(trim "$e")
+      if [ -z "$e" ] || valid_email "$e"; then break; fi
+      err "That isn't a valid email address. Press Enter to skip."
+    done
+    local i
+    for ((i = 0; i < TOTAL; i++)); do [ "${TYPE[$i]}" = email ] && ANSWERS[$i]="$e"; done
+  fi
+  IDEM="$(date +%s)-$$-$RANDOM$RANDOM"
+  while :; do
+    [ "$MODE" = hiring ] && review
+    echo
+    dim "Starting a session…"
+    POW=""
+    solve_pow || true
+    if create_session; then break; fi
+    case "$CODE" in
+      422) err "$(clip "$BODY" 300)"; [ "$MODE" = hiring ] || exit 1 ;;
+      000) err "Couldn't reach $API. Check your connection, then run the command again."; exit 1 ;;
+      *) err "$(clip "$(trim "$BODY")" 400)"; exit 1 ;;
+    esac
+  done
+  echo
+  printf '%s\n' "$BODY"
+  echo
+  arena_loop
+  if [ "$MODE" = hiring ]; then
+    printf '%sWhat happens next%s\n' "$B" "$N"
+    next_steps
+    echo
+    closing
+  fi
+  echo
+}
+
+# ── Run ──────────────────────────────────────────────────────────
+# Everything runs inside main, and the call sits on the last line, so bash has
+# read the whole script before stdin is switched to your keyboard.
+main() {
+  exec 0<"$TTY"
+  trap stop INT
+  banner
+  shell_loop
+  start_arena
+}
+
+main "$@"; exit $?
