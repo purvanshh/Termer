@@ -155,3 +155,135 @@ export function rules(c) {
   }
   return out;
 }
+
+// ── the script ──
+// Everything from the config is single-quoted, so no answer, page or reply can run as code.
+export const q = (s) => `'${String(s ?? "").replace(/'/g, `'\\''`)}'`;
+const arr = (name, items) => `${name}=(\n${items.map((s) => "  " + q(s)).join("\n")}\n)`;
+const lines = (s) => String(s ?? "").replace(/^\n+|\s+$/g, "").split("\n");
+const printLines = (s) => `printf '%s\\n' ${lines(s).map(q).join(" ")}`;
+const tag = (s) => s.toLowerCase().replace(/[^a-z0-9-]+/g, "");
+const norm = (s) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+export function runCommand(origin, role) {
+  const host = origin.startsWith("https://") ? origin.slice(8) : origin;
+  return `curl -sL ${host}${role ? `/r/${role}` : ""} | bash`;
+}
+
+export function renderScript(template, c, origin, { role, settings } = {}) {
+  const Q = c.questions;
+  const run = runCommand(origin, role);
+  const msg = { ...DEFAULT_MESSAGES, ...c.messages };
+  const theme = { ...DEFAULT_THEME, ...c.theme };
+  const ck = checks(c);
+  const a = settings || arenaSettings(c);
+  const practice = a.practice !== false;
+  const words = practice ? /\b(challenge|practice|help)\b/ : /\b(challenge|help)\b/;
+  const begin = msg.begin.split(words).filter(Boolean)
+    .map((p) => (words.test(p) && /^(challenge|practice|help)$/.test(p) ? `"$A"${q(p)}"$N"` : q(p))).join("");
+  const header = [
+    "# ──────────────────────────────────────────────────────────────────",
+    `#  ${c.company.name} · ${c.role.title}`,
+    "#",
+    "#  You're reading the script before running it. Good instinct.",
+    "#",
+    "#  What it does: shows a tiny shell. `challenge` asks a few intake",
+    `#  questions, then runs a simulated debugging session against ${origin}:`,
+    "#  each command you type there is sent to the server and recorded.",
+    "#  What it doesn't do: install anything, read or write your files, or",
+    "#  keep running after you're done.",
+    "#",
+    `#  Run it:   ${run}`,
+    "#",
+    "#  Termer by purvansh",
+    "# ──────────────────────────────────────────────────────────────────",
+  ].join("\n");
+
+  const pages = [{ command: "help", body: helpPage(c, practice) }, ...(c.pages || [])];
+  const hidden = (c.hiddenCommands || []).map((h) => {
+    const runs = [].concat(h.run).map(norm);
+    const pattern = runs.map((r) => (r.endsWith("*") ? q(r.slice(0, -1)) + "*" : q(r))).join("|");
+    return `    ${pattern}) ${printLines(h.reply)}; add_egg ${q(h.id || tag(runs[0].replace(/\*$/, "")) || "egg")} ;;`;
+  });
+  const consent = (a.consent || []).map((l) => l.replace("{retention}", String(a.retentionDays ?? 90)));
+
+  const config = [
+    `API="\${TERMER_API:-${origin}}"`,
+    `RUN=${q(run)}`,
+    `ROLE=${q(role || "")}`,
+    `PRACTICE=${practice ? 1 : 0}`,
+    `ID_PREFIX=${q(c.idPrefix)}`,
+    `PS_NAME=${q(c.company.prompt)}`,
+    `TITLE=${q(`${c.company.name} · ${c.role.title}`)}`,
+    `DETAILS=${q(c.role.details || "")}`,
+    `WEBSITE=${q(c.company.website || "")}`,
+    `ACCENT=${theme.accent}; ERROR=${theme.error}; SUCCESS=${theme.success}`,
+    "",
+    "# ── Messages ─────────────────────────────────────────────────────",
+    `MSG_NOT_FOUND=${q(msg.notFound)}`,
+    `MSG_GOODBYE=${q(msg.goodbye)}`,
+    `MSG_FIRST=${q(msg.firstQuestion)}`,
+    `MSG_REVIEW_TITLE=${q(msg.reviewTitle)}`,
+    `MSG_REVIEW_HINT=${q(msg.reviewHint)}`,
+    `MSG_STOPPED=${q(msg.stopped)}`,
+    `MSG_PRACTICE_EMAIL=${q(msg.practiceEmail)}`,
+    `begin_line() { printf '%s\\n' ${begin}; }`,
+    `consent_text() {${consent.length ? `\n  ${printLines(consent.join("\n"))}\n` : " :; "}}`,
+    "",
+    "# ── Intake questions ─────────────────────────────────────────────",
+    arr("KEYS", Q.map((x) => x.key)),
+    arr("LABEL", Q.map((x) => x.label)),
+    arr("TYPE", Q.map((x) => x.type)),
+    arr("PROMPT", Q.map((x) => x.prompt)),
+    arr("HINT", Q.map((x) => x.hint || "")),
+    arr("OPT", Q.map((x) => (x.type === "choice" ? x.options.join("|") : ""))),
+    `LIMIT=(${Q.map((x) => x.max || 0).join(" ")})`,
+    `REQ=(${Q.map((x) => (x.required === false ? 0 : 1)).join(" ")})`,
+    "# Junk checks. The server repeats every one of these, so editing this script doesn't get around them.",
+    `MIN=(${Q.map((x) => x.min || 0).join(" ")})        # minimum characters`,
+    `MINW=(${Q.map((x) => x.words || 0).join(" ")})       # minimum words`,
+    `PROSE=(${Q.map((x) => (x.type === "text" && x.prose !== false ? 1 : 0)).join(" ")})      # must read like real words`,
+    `JUNK=${q(` ${ck.junk.join(" ")} `)}`,
+    `DISPOSABLE=${q(` ${ck.disposable.join(" ")} `)}`,
+    `MAX_LINKS=${ck.maxLinks}`,
+    "",
+    "# ── Pages for the little shell ───────────────────────────────────",
+    `logo() {${c.logo && c.logo.trim() ? `\n  ${printLines(c.logo)}\n` : " :; "}}`,
+    `intro() {\n  ${printLines((c.intro || []).join("\n"))}\n}`,
+    `next_steps() {${c.nextSteps.length ? `\n  ${printLines(c.nextSteps.map((s) => "→ " + s).join("\n"))}\n` : " :; "}}`,
+    `closing() {${c.closing ? `\n  ${printLines(c.closing)}\n` : " :; "}}`,
+    `PAGES=${q(` ${pages.map((p) => p.command).join(" ")} `)}`,
+    "page() {",
+    '  case "$1" in',
+    ...pages.map((p) => `    ${q(p.command)}) ${printLines(p.body)} ;;`),
+    "  esac",
+    "}",
+    "",
+    "# Hidden commands. Found ones are recorded with the session.",
+    "hidden() {",
+    '  case "$1" in',
+    ...hidden,
+    "    *) return 1 ;;",
+    "  esac",
+    "}",
+  ].join("\n");
+
+  return template
+    .replace(/^#: .*\n(\n)?/gm, "")
+    .replace("__HEADER__", () => header)
+    .replace("__CONFIG__", () => config);
+}
+
+function helpPage(c, practice) {
+  const rows = [
+    ["challenge", "start the arena challenge (15–40 minutes)"],
+    ...(practice ? [["practice", "a practice session with a personal report (not reviewed)"]] : []),
+    ...(c.pages || []).map((p) => [p.command, p.summary || ""]),
+    ...(c.company.website ? [["site", "our website"]] : []),
+    ["clear", "clear the screen"],
+    ["exit", "leave"],
+  ];
+  const w = Math.max(...rows.map(([k]) => k.length)) + 3;
+  const body = rows.map(([k, v]) => k.padEnd(w) + v).join("\n");
+  return c.helpFooter ? `${body}\n\n${c.helpFooter}` : body;
+}
