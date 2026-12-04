@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/* The recruiter app's theme. It shares the marketing site's dealt palette (stone ground, blueprint
+   blue) and its type (Instrument Sans + DM Mono); dark is the default grade, light is one click away.
+   Contrast: body text 7:1 or more on both grounds, muted text 4.5:1, the primary 3:1 on the ground. */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #dfdedb;
+  --card: #e8e7e4;
+  --subtle: #d3d2ce;
+  --foreground: #26251e;
+  --muted-foreground: #55534b;
+  --border: color-mix(in oklab, #26251e 15%, transparent);
+  --border-strong: color-mix(in oklab, #26251e 26%, transparent);
+  --primary: #2456d6;
+  --primary-foreground: #ffffff;
+  --ring: #2456d6;
+  --pass: #1d7a45;
+  --fail: #b8321f;
+  --hint: #8a5d00;
+  --ask: #2456d6;
+  --pass-soft: color-mix(in oklab, var(--pass) 13%, transparent);
+  --fail-soft: color-mix(in oklab, var(--fail) 12%, transparent);
+  --hint-soft: color-mix(in oklab, var(--hint) 14%, transparent);
+  --ask-soft: color-mix(in oklab, var(--ask) 12%, transparent);
+  /* the terminal is dark in both grades */
+  --term: #12120f;
+  --term-line: #26261f;
+  --term-fg: #e6e5e1;
+  --term-dim: #9b998f;
+  --term-ask: #8fadff;
+  --term-pass: #5fd08e;
+  --term-fail: #ff8b78;
+  --term-hint: #f0c35c;
+}
+
+.dark {
+  --background: #141412;
+  --card: #1c1c19;
+  --subtle: #24241f;
+  --foreground: #e6e5e1;
+  --muted-foreground: #a3a199;
+  --border: color-mix(in oklab, #e6e5e1 11%, transparent);
+  --border-strong: color-mix(in oklab, #e6e5e1 20%, transparent);
+  --primary: #6d93f5;
+  --primary-foreground: #0d1015;
+  --ring: #8aa8f7;
+  --pass: #55c785;
+  --fail: #f2806c;
+  --hint: #e5b14a;
+  --ask: #8aa8f7;
+  --term: #0d0d0b;
+  --term-line: #22221c;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-subtle: var(--subtle);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-pass: var(--pass);
+  --color-fail: var(--fail);
+  --color-hint: var(--hint);
+  --color-ask: var(--ask);
+  --color-pass-soft: var(--pass-soft);
+  --color-fail-soft: var(--fail-soft);
+  --color-hint-soft: var(--hint-soft);
+  --color-ask-soft: var(--ask-soft);
+  --color-term: var(--term);
+  --color-term-line: var(--term-line);
+  --color-term-fg: var(--term-fg);
+  --color-term-dim: var(--term-dim);
+  --color-term-ask: var(--term-ask);
+  --color-term-pass: var(--term-pass);
+  --color-term-fail: var(--term-fail);
+  --color-term-hint: var(--term-hint);
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --text-2xs: 0.8125rem;
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { letter-spacing: -0.02em; font-weight: 500; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  ::selection { background: color-mix(in oklab, var(--primary) 30%, transparent); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+@utility tabular { font-variant-numeric: tabular-nums; }
