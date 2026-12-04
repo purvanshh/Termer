@@ -1,0 +1,43 @@
+name = "termer"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+# Session state: one Durable Object per candidate session (durable, single-writer).
+[[durable_objects.bindings]]
+name = "ARENA"
+class_name = "ArenaSession"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ArenaSession"]
+
+# Everything that spans sessions: roles, challenges, scores, labels, judge versions, improver runs.
+# Create it with:  npx wrangler d1 create termer
+# then paste the database_id it prints below, and run:  npm run db:migrate:remote
+[[d1_databases]]
+binding = "DB"
+database_name = "termer"
+database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+migrations_dir = "migrations"
+
+# Optional: Workers AI embeddings for hybrid rubric retrieval (BM25 + dense, fused with RRF).
+# Without it, retrieval runs on BM25 alone. Uncomment to enable (needs a Cloudflare login,
+# even in `npm run dev`, because AI bindings always run remotely).
+# [ai]
+# binding = "AI"
+
+# The improver: calibration, judge evolution, challenge generation and retention, daily at 03:00 UTC.
+[triggers]
+crons = ["0 3 * * *"]
+
+# Out of the box the app runs at https://termer.<your-subdomain>.workers.dev.
+# For your own domain (it must be on Cloudflare), uncomment this.
+# routes = [
+#   { pattern = "termer.example.com", custom_domain = true }
+# ]
+
+# Lets the Worker import the script template and the dashboard as plain text.
+[[rules]]
+type = "Text"
+globs = ["**/*.sh", "**/*.html"]
+fallthrough = true
