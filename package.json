@@ -1,0 +1,30 @@
+{
+  "name": "termer",
+  "version": "0.1.0",
+  "description": "Termer by purvansh: terminal-native engineering assessments. Agent-generated, verifiable challenges in a simulated shell, judged on process with cited evidence, calibrated against humans, and self-improving. Runs on Cloudflare Workers.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "purvansh",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply termer --local",
+    "db:migrate:remote": "wrangler d1 migrations apply termer --remote",
+    "preview": "node scripts/preview.js",
+    "smoke": "node scripts/smoke.js",
+    "calibrate": "node scripts/calibrate.js",
+    "validate:challenges": "node scripts/validate-challenges.js",
+    "play": "node scripts/play.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.40.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
