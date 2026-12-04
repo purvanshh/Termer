@@ -304,3 +304,74 @@ export async function handle(state, rawInput, ctx) {
   if (state.recent.length > 100) state.recent.shift();
   return { event, output, closed };
 }
+
+async function doAsk(state, prompt, event, ctx, limits) {
+  const clean = redact(prompt).trim();
+  event.content = "ask " + clean;
+  if (!clean) return "usage: ask <your question>. The assistant can't see this machine, so paste what matters.";
+  const a = state.ask;
+  if (a.disabled || a.count >= limits.askCalls || a.tokens >= limits.askTokens || a.cost_usd >= limits.askBudgetUsd) {
+    a.disabled = true;
+    event.meta.refused = "budget";
+    return `ask is out of budget for this session (${limits.askCalls} questions / ${limits.askTokens} tokens). You're on your own from here, which is fine.`;
+  }
+  try {
+    const r = await ctx.ask(clean, state);
+    a.count++;
+    a.tokens += r.tokens || 0;
+    a.cost_usd += r.cost_usd || 0;
+    a.recent.push({ q: clip(clean, 1500), a: clip(r.text, 2500) });
+    if (a.recent.length > 3) a.recent.shift();
+    event.meta = { ...event.meta, tokens: r.tokens || 0, cost_usd: r.cost_usd || 0, model: r.model || "", response: clip(r.text, 4000) };
+    return r.text;
+  } catch (e) {
+    event.meta.error = String(e?.code || e?.message || e).slice(0, 120);
+    return "ask is unavailable right now (the assistant didn't answer). Try again in a minute, or carry on without it.";
+  }
+}
+
+function doHint(state, spec, event, limits) {
+  const failed = state.submits.filter((s) => !s.passed).length;
+  if (!state.hints.unlocked && failed < limits.hintAfterFailedSubmits && !state.loop.detected) {
+    event.meta.refused = "locked";
+    return `Hints unlock after ${limits.hintAfterFailedSubmits} failed submits, or if you look stuck. You have ${failed}. Keep digging.`;
+  }
+  const ladder = spec.hint_ladder || [];
+  if (state.hints.rung >= ladder.length) return "No more hints. You've got everything we can give.";
+  const h = ladder[state.hints.rung];
+  state.hints.rung++;
+  state.hints.used++;
+  event.meta.rung = state.hints.rung;
+  return `Hint ${state.hints.rung}/${ladder.length}: ${h}`;
+}
+
+function grep(world, args) {
+  const opts = args.filter((a) => /^-[a-zA-Z]+$/.test(a)).join("");
+  const pos = args.filter((a) => !/^-[a-zA-Z]+$/.test(a));
+  const [pattern, ...paths] = pos;
+  if (!pattern || !paths.length) return "usage: grep [-n] [-i] [-r] <text> <path>";
+  const ci = opts.includes("i");
+  const needle = ci ? pattern.toLowerCase() : pattern;
+  const out = [];
+  for (const p of paths) {
+    const np = normPath(p);
+    let files;
+    if (world.files[np] !== undefined) files = [np];
+    else if (isDirectory(world, np)) {
+      if (!opts.includes("r")) { out.push(`grep: ${p}: Is a directory`); continue; }
+      files = walk(world, np);
+    } else { out.push(`grep: ${p}: No such file or directory`); continue; }
+    const many = files.length > 1 || paths.length > 1 || opts.includes("r");
+    for (const f of files) {
+      world.files[f].split("\n").forEach((l, i) => {
+        if ((ci ? l.toLowerCase() : l).includes(needle)) out.push(`${many ? f + ":" : ""}${opts.includes("n") ? i + 1 + ":" : ""}${l}`);
+      });
+    }
+  }
+  return out.join("\n");
+}
+
+// Final verification on close: does the final state still pass? (Feeds G1.)
+export function finalCheck(state, spec) {
+  return evaluate(spec.expected_state, state.world).passed;
+}
