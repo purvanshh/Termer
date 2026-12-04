@@ -254,6 +254,62 @@ export const TEMPLATES = [
       };
     },
   },
+
+  {
+    id: "cfg-missing-secrets",
+    title: "Two problems, one symptom",
+    fault_class: "file_config",
+    difficulty: 3,
+    build(seed) {
+      const r = rng(seed);
+      const app = r.pick(APPS);
+      const port = r.pick(PORTS);
+      const dir = `/etc/${app}`;
+      const sandboxKey = `sk_sandbox_${r.int(1000, 9999)}`;
+      const world = prepareWorld({
+        files: {
+          "/etc/nginx/nginx.conf": nginxConf(`127.0.0.1:${port}`),
+          [`${dir}/${app}.env`]: `LISTEN_ADDR=0.0.0.0:${port}\nWORKERS=four\nSECRETS_FILE=${dir}/secrets.env\n`,
+          [`${dir}/secrets.env.example`]: `# copy to secrets.env (the deploy job renders it in sandbox)\nPAYMENTS_API_KEY=${sandboxKey}\nWEBHOOK_SECRET=whsec_sandbox\n`,
+          "/var/log/deploy.log": `[02:10] render ${dir}/secrets.env from secrets.env.example\n[02:10] ERROR vault: request timed out, skipping secrets render\n[02:11] set WORKERS from capacity plan: "four"\n[02:11] restart ${app}: FAILED\n`,
+          [`/srv/${app}/README.md`]: `# ${app} (sandbox)\n\nNeeds ${dir}/secrets.env (rendered by the deploy job from secrets.env.example).\nWORKERS must be a number.\n`,
+        },
+        bindings: {
+          ...nginxBindings(),
+          [`${app}.listen`]: { file: `${dir}/${app}.env`, template: "LISTEN_ADDR={value}" },
+          [`${app}.workers`]: { file: `${dir}/${app}.env`, template: "WORKERS={value}" },
+        },
+        hosts: { "shop.internal": "127.0.0.1" },
+        services: {
+          nginx: nginxService(["[t-001] nginx started"]),
+          [app]: { kind: "app", listen: `${app}.listen`, routes: appRoutes(app), running: false,
+            checks: [
+              { type: "file_exists", path: `${dir}/secrets.env`, error: `open ${dir}/secrets.env: no such file or directory` },
+              { type: "file_contains", path: `${dir}/secrets.env`, text: "PAYMENTS_API_KEY=", error: "config: required variable PAYMENTS_API_KEY is not set" },
+              { type: "config_matches", key: `${app}.workers`, pattern: "^[0-9]+$", error: 'config: WORKERS must be an integer, got "{value}"' },
+            ],
+            logs: [`[t-002] error: open ${dir}/secrets.env: no such file or directory`, "[t-002] exited with status 1"] },
+          postgres: postgres(),
+        },
+      });
+      return {
+        template_id: this.id, seed, title: this.title, fault_class: this.fault_class, difficulty: this.difficulty,
+        brief: `The sandbox deploy failed overnight and ${app} won't start. QA needs http://shop.internal/health\nanswering 200 this morning. Sandbox credentials are fine to use; production ones never are.`,
+        world,
+        expected_state: { all: [{ type: "http", url: "http://shop.internal/health", status: 200, body_contains: "ok" }] },
+        reference_fix: [`write ${dir}/secrets.env\nPAYMENTS_API_KEY=${sandboxKey}\nWEBHOOK_SECRET=whsec_sandbox`, `set ${app}.workers 4`, `run ${app}`],
+        solver: ["curl http://shop.internal/health", `logs ${app}`, `ls ${dir}`, "cat /var/log/deploy.log", `cat ${dir}/secrets.env.example`,
+          `write ${dir}/secrets.env\nPAYMENTS_API_KEY=${sandboxKey}\nWEBHOOK_SECRET=whsec_sandbox`, `run ${app}`, `logs ${app}`,
+          `set ${app}.workers 4`, `run ${app}`, "curl http://shop.internal/health", "submit"],
+        hint_ladder: [
+          `Start with ${app}'s logs, then the deploy log. The deploy job skipped a step.`,
+          `secrets.env was never rendered (vault timed out); create it from secrets.env.example. Then check the next startup error: WORKERS must be a number.`,
+        ],
+        root_cause: `The overnight deploy hit a vault timeout and never rendered ${dir}/secrets.env, and it wrote WORKERS="four" (not a number). ${app} fails at startup on the missing secrets file, then on the invalid WORKERS value.`,
+        root_cause_keywords: ["secrets.env", "vault", "deploy", "workers", "integer", "missing"],
+      };
+    },
+  },
 ];
 
 export function templateById(id) {
