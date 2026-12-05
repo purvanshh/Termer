@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest] # macOS runs the client script on its stock bash 3.2
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Challenge validation (pass@5, determinism, non-triviality) across 50 seeds
+        run: npm run validate:challenges
+      - name: Calibration gate (design anchors; golden-set κ regression if calibration/golden.json exists)
+        run: npm run calibrate -- --gate
+      - name: Worker bundles
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Shellcheck the generated script
+        if: runner.os == 'Linux'
+        run: |
+          node scripts/preview.js > termer.sh
+          shellcheck -S error termer.sh
