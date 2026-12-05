@@ -68,3 +68,99 @@
     show(n);
   });
 })();
+
+// The launch film (#film): muted, it starts a second after its section comes into view and pauses when the
+// section leaves (a pause by hand stays a pause); the chapters and the track jump to a time; "Tap for sound"
+// unmutes it. Under reduced motion nothing starts by itself.
+(function () {
+  var box = document.querySelector('[data-film]');
+  if (!box) return;
+  var video = box.querySelector('[data-film-video]');
+  var playBtn = box.querySelector('[data-film-play]');
+  var soundBtn = box.querySelector('[data-film-sound]');
+  var soundLabel = box.querySelector('[data-film-sound-label]');
+  var track = box.querySelector('[data-film-track]');
+  var fill = box.querySelector('[data-film-fill]');
+  var timeEl = box.querySelector('[data-film-time]');
+  var chapters = Array.prototype.slice.call(box.querySelectorAll('.film__chapter'));
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var held = false; // paused by hand: scrolling back does not restart it
+  var timer = 0;
+  var section = document.getElementById('film');
+
+  function stamp(t) { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+  function total() { return video.duration && isFinite(video.duration) ? video.duration : 30; }
+  function play() { var p = video.play(); if (p && p.catch) p.catch(function () { /* the browser refused autoplay: the play button waits */ }); }
+
+  function paint() {
+    var t = video.currentTime, d = total();
+    fill.style.transform = 'scaleX(' + Math.min(1, t / d) + ')';
+    var label = stamp(t) + ' / ' + stamp(d);
+    if (timeEl.textContent !== label) timeEl.textContent = label;
+    track.setAttribute('aria-valuenow', String(Math.round(t)));
+    track.setAttribute('aria-valuetext', stamp(t) + ' of ' + stamp(d));
+    chapters.forEach(function (c) {
+      var a = parseFloat(c.dataset.t), b = parseFloat(c.dataset.end), on = t >= a && t < b;
+      c.classList.toggle('is-on', on);
+      if (on) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current');
+      c.style.setProperty('--p', on ? String((t - a) / (b - a)) : t >= b ? '1' : '0');
+    });
+  }
+  function state() {
+    var playing = !video.paused && !video.ended;
+    box.classList.toggle('is-playing', playing);
+    playBtn.setAttribute('aria-label', playing ? 'Pause the film' : video.ended ? 'Play the film again' : 'Play the film');
+  }
+  function seek(t) { video.currentTime = Math.max(0, Math.min(total() - 0.05, t)); paint(); }
+
+  // timeupdate fires only about four times a second, so while the film plays the bars are drawn every frame
+  // (timeupdate still paints a seek made while it is paused)
+  var raf = 0;
+  function frame() { paint(); raf = !video.paused && !video.ended ? requestAnimationFrame(frame) : 0; }
+  video.addEventListener('timeupdate', function () { if (!raf) paint(); });
+  video.addEventListener('loadedmetadata', paint);
+  video.addEventListener('play', function () { if (!raf) raf = requestAnimationFrame(frame); });
+  ['play', 'pause', 'ended'].forEach(function (e) { video.addEventListener(e, state); });
+
+  playBtn.addEventListener('click', function () {
+    if (video.paused || video.ended) { held = false; if (video.ended) seek(0); play(); }
+    else { held = true; video.pause(); }
+  });
+  soundBtn.addEventListener('click', function () {
+    video.muted = !video.muted;
+    soundBtn.setAttribute('aria-pressed', String(!video.muted));
+    soundLabel.textContent = video.muted ? 'Tap for sound' : 'Sound on';
+    box.classList.toggle('is-loud', !video.muted);
+    if (!video.muted && video.paused) { held = false; play(); }
+  });
+  chapters.forEach(function (c) {
+    c.addEventListener('click', function () { held = false; seek(parseFloat(c.dataset.t)); play(); });
+  });
+  function fromPointer(e) { var r = track.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * total(); }
+  track.addEventListener('pointerdown', function (e) {
+    track.setPointerCapture(e.pointerId); seek(fromPointer(e));
+    function move(ev) { seek(fromPointer(ev)); }
+    function up() { track.removeEventListener('pointermove', move); track.removeEventListener('pointerup', up); }
+    track.addEventListener('pointermove', move); track.addEventListener('pointerup', up);
+  });
+  track.addEventListener('keydown', function (e) {
+    var k = e.key, t = video.currentTime;
+    if (k === 'ArrowRight' || k === 'ArrowUp') seek(t + 5);
+    else if (k === 'ArrowLeft' || k === 'ArrowDown') seek(t - 5);
+    else if (k === 'Home') seek(0);
+    else if (k === 'End') seek(total());
+    else return;
+    e.preventDefault();
+  });
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      var e = entries[0];
+      clearTimeout(timer);
+      if (e.isIntersecting) {
+        if (!reduced && !held && video.paused && !video.ended) timer = setTimeout(play, 1000);
+      } else if (!video.paused) video.pause();
+    }, { threshold: 0.5 }).observe(section);
+  }
+  paint(); state();
+})();

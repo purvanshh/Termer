@@ -2,6 +2,7 @@
 //   hero        centred: the h1, the lead, two buttons, the replay window in the lit frame (effect)   1
 //   product     app-frame: the candidate list beside the open review                                   1
 //   rubric      the six scores dealt into a 3 x 2 grid on scroll (CardDeal island; the page's moment) 2
+//   film        the launch film beside its chapters; muted autoplay a second after it comes into view  1
 //   process     the statement; live, its window opens from the one-line diff into a blueprint of the
 //               whole session as you scroll (ApertureScroll island; the page's second moment)         3
 //   roles       six role cards on the surface band (.g2)                                               2
@@ -151,6 +152,50 @@ function rubric(): Raw {
   </section>`;
 }
 
+// The launch film (video/README.md: rendered frame by frame from the running CLI, site, Worker and dashboard).
+// Muted, it starts a second after the section comes into view and pauses when it leaves; the chapters jump
+// to each part; "Tap for sound" unmutes it. scripts/marketing/static/site.js runs it.
+const FILM_CHAPTERS: [number, string, string][] = [
+  [0, "The CLI", "The banner types in, then the first challenge."],
+  [3.5, "The site", "The splash opens onto the landing page."],
+  [6.2, "The candidate", "A whole session on 502 at the edge."],
+  [10.4, "Behind the scenes", "Every command checkpointed, every score cited."],
+  [17.7, "The reviewer", "One click from a score to the command behind it."],
+  [23.8, "The process", "Judge the process, not the diff."],
+];
+const stamp = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const SPEAKER_OFF = raw('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="film__x" d="m11 6 3.5 4m0-4L11 10"/></svg>');
+const SPEAKER_ON = raw('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6h2.2L8 3.2v9.6L4.7 10H2.5z"/><path class="film__wave" d="M10.6 5.6a3.4 3.4 0 0 1 0 4.8M12.6 3.8a6 6 0 0 1 0 8.4"/></svg>');
+
+function film(): Raw {
+  return html`<section class="section" id="film" aria-labelledby="film-h">
+    <div class="wrap">
+      <div class="section-head"><h2 id="film-h">The launch film, in 30 seconds. <span class="muted">Rendered from the running product.</span></h2></div>
+      <div class="film grid" data-film>
+        <div class="film__player span-8">
+          <div class="film__screen">
+          <video class="film__video" src="/film/termer-launch.mp4" poster="/film/termer-launch-poster.jpg" muted playsinline preload="metadata" aria-label="Termer's launch film, 30 seconds: the CLI, the site, a candidate's session, how the judge scores it, and the reviewer's dashboard" data-film-video></video>
+          <button class="film__sound" type="button" data-film-sound aria-pressed="false"><span class="film__icon film__icon--off">${SPEAKER_OFF}</span><span class="film__icon film__icon--on">${SPEAKER_ON}</span><span data-film-sound-label>Tap for sound</span></button>
+          </div>
+          <div class="film__bar">
+            <button class="film__play" type="button" data-film-play aria-label="Play the film"><svg class="film__i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3v10l8.5-5z"/></svg><svg class="film__i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+            <div class="film__track" data-film-track role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="0:00 of 0:30">
+              <span class="film__fill" data-film-fill></span>
+              ${FILM_CHAPTERS.slice(1).map(([t]) => html`<i class="film__tick" style="left:${((t / 30) * 100).toFixed(2)}%"></i>`)}
+            </div>
+            <span class="film__time" data-film-time>0:00 / 0:30</span>
+          </div>
+        </div>
+        <ol class="film__chapters span-4" aria-label="Chapters">
+          ${FILM_CHAPTERS.map(([t, name, line], i) => html`<li><button class="film__chapter" type="button" data-t="${t}" data-end="${(FILM_CHAPTERS[i + 1]?.[0] ?? 30)}">
+            <span class="film__ts">${stamp(t)}</span><span class="film__name">${name}</span><span class="film__line">${line}</span><span class="film__prog" aria-hidden="true"></span>
+          </button></li>`)}
+        </ol>
+      </div>
+    </div>
+  </section>`;
+}
+
 function statement(): Raw {
   const step = (pred: (e: CommandEvent) => boolean, from = 0) => find(pred, from)!;
   const curl2 = step((x) => x.type === "cmd" && x.content.startsWith("curl"), 6);
@@ -283,6 +328,7 @@ export function landing(): Page {
 ${hero()}
 ${product()}
 ${rubric()}
+${film()}
 ${statement()}
 ${roles()}
 ${calibration()}
