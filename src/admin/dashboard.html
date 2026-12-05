@@ -84,5 +84,131 @@ pre.json { background: var(--bg); border: 1px solid var(--line); border-radius: 
   <div class="mode" id="mode"></div>
 </div></header>
 <main id="app"><div class="empty">Loading…</div></main>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const app = $("#app");
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+let RUBRIC = null;
+let TOKEN = store.get("termer_admin") || "";
+
+async function api(path, opts = {}) {
+  const res = await fetch("/api" + path, { method: opts.method || "GET", headers: { authorization: "Bearer " + TOKEN, ...(opts.body ? { "content-type": "application/json" } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (res.status === 401) { TOKEN = ""; store.del("termer_admin"); login(); throw new Error("unauthorized"); }
+  if (path.endsWith(".csv")) return res;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function login(msg) {
+  app.innerHTML = `<div class="panel login"><h1>Sign in</h1><p class="sub">Enter the deployment's <span class="mono">ADMIN_TOKEN</span>.</p>
+    ${msg ? `<div class="err">${esc(msg)}</div>` : ""}<form id="lf" class="grid"><input id="tok" type="password" placeholder="ADMIN_TOKEN" autocomplete="current-password" required>
+    <button class="primary">Open dashboard</button></form></div>`;
+  $("#lf").onsubmit = async (e) => { e.preventDefault(); TOKEN = $("#tok").value.trim(); store.set("termer_admin", TOKEN); route(); };
+}
+
+const fmt = {
+  n: (x, d = 0) => (x === null || x === undefined || Number.isNaN(x) ? "–" : Number(x).toFixed(d)),
+  pct: (x) => (x === null || x === undefined ? "–" : Math.round(x * 100) + "%"),
+  usd: (x) => (x === null || x === undefined ? "–" : "$" + Number(x).toFixed(x < 1 ? 3 : 2)),
+  date: (s) => (s ? new Date(s).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "–"),
+  dots: (v) => (v === null || v === undefined ? '<span class="dim">n/a</span>' : `<span class="dots">${"●".repeat(v)}${"○".repeat(5 - v)}</span> <span class="mono">${v}</span>`),
+};
+function statusPill(s) {
+  const cls = { COMPLETED: "good", INCOMPLETE: "", FLAGGED: "bad", ACTIVE: "acc", live: "good", validated: "warn", rejected: "bad", retired: "", draft: "", active: "good", candidate: "acc", promotable: "warn" }[s] ?? "";
+  return `<span class="pill ${cls}">${esc(s)}</span>`;
+}
+function reviewPill(s) { return s === "required" ? '<span class="pill warn">needs review</span>' : s === "reviewed" ? '<span class="pill good">reviewed</span>' : ""; }
+function kappaPill(k, target = 0.7) { if (k === null || k === undefined) return '<span class="pill">n/a</span>'; return `<span class="pill ${k >= target ? "good" : k >= target - 0.15 ? "warn" : "bad"}">κ ${k.toFixed(2)}</span>`; }
+function who(s) { return s.intake?.name ? `${esc(s.intake.name)} <span class="dim small">${esc(s.intake.email || "")}</span>` : s.mode === "practice" ? `<span class="dim">practice${s.intake?.email ? " · " + esc(s.intake.email) : ""}</span>` : '<span class="dim">anonymous</span>'; }
+
+async function route() {
+  if (!TOKEN) return login();
+  const [r, id] = location.hash.replace(/^#\//, "").split("?")[0].split("/");
+  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === (r === "s" ? "sessions" : r === "c" ? "challenges" : r || "overview")));
+  try {
+    if (!RUBRIC) RUBRIC = await api("/rubric");
+    if (!r || r === "overview") await overview();
+    else if (r === "queue") await sessions({ review: "required" }, "Review queue", "Borderline scores, gate triggers, hints, flags and judge fallbacks land here. Nothing is decided without a human.");
+    else if (r === "sessions") await sessions({}, "Sessions", "Every session, newest first.");
+    else if (r === "s") await sessionPage(id);
+    else if (r === "challenges") await challenges();
+    else if (r === "c") await challengePage(decodeURIComponent(id));
+    else if (r === "judge") await judge();
+    else if (r === "roles") await roles();
+    else app.innerHTML = '<div class="empty">Not found.</div>';
+  } catch (e) { if (e.message !== "unauthorized") app.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+window.addEventListener("hashchange", route);
+
+function barChart(days) {
+  if (!days.length) return '<div class="empty small">No sessions in the last 14 days.</div>';
+  const max = Math.max(...days.map((d) => d.n), 1), w = 100 / days.length;
+  return `<svg class="chart" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="sessions per day">${days.map((d, i) => {
+    const h = (d.n / max) * 34, hp = ((d.passed || 0) / max) * 34;
+    return `<g><title>${esc(d.day)}: ${d.n} sessions, ${d.passed || 0} passed</title><rect x="${i * w + w * 0.15}" y="${38 - h}" width="${w * 0.7}" height="${h}" rx="0.6" fill="var(--line)"/><rect x="${i * w + w * 0.15}" y="${38 - hp}" width="${w * 0.7}" height="${hp}" rx="0.6" fill="var(--accent)"/></g>`;
+  }).join("")}</svg><div class="row small dim"><span>${esc(days[0].day)}</span><span class="spacer"></span><span><span style="color:var(--accent)">■</span> passed &nbsp; <span style="color:var(--line)">■</span> total</span><span class="spacer"></span><span>${esc(days.at(-1).day)}</span></div>`;
+}
+
+async function overview() {
+  const o = await api("/overview");
+  const s = o.sessions || {};
+  setQueue(s.review_queue);
+  $("#mode").innerHTML = `LLM: <b>${esc(o.llm.mode)}</b> · judge ${esc(o.judge.active)}`;
+  const k = o.judge.kappa;
+  app.innerHTML = `<h1>Overview</h1><p class="sub">The verifier decides <i>whether</i>; the judge decides <i>how well</i>; humans decide what happens next.</p>
+  <div class="grid g4">
+    <div class="panel kpi"><div class="l">Sessions</div><div class="v">${fmt.n(s.total)}</div><div class="h">${fmt.n(s.active)} live · ${fmt.n(s.practice)} practice</div></div>
+    <div class="panel kpi"><div class="l">Completion (verifier pass)</div><div class="v">${fmt.pct(s.completion_rate)}</div><div class="h">target 40–60%</div></div>
+    <div class="panel kpi"><div class="l">Judge–human agreement</div><div class="v">${k?.overall != null ? k.overall.toFixed(2) : "–"}</div><div class="h">${o.labels} labeled sessions · target κ ≥ ${o.settings.kappaTarget}</div></div>
+    <div class="panel kpi"><div class="l">Override rate</div><div class="v">${fmt.pct(o.override_rate)}</div><div class="h">target &lt; 15%</div></div>
+    <div class="panel kpi"><div class="l">Review queue</div><div class="v">${fmt.n(s.review_queue)}</div><div class="h"><a href="#/queue">open queue →</a></div></div>
+    <div class="panel kpi"><div class="l">Cost per session</div><div class="v">${fmt.usd(s.avg_cost)}</div><div class="h">cap ${fmt.usd(o.settings.sessionBudgetUsd)} · total ${fmt.usd(s.total_cost)}</div></div>
+    <div class="panel kpi"><div class="l">Challenges live</div><div class="v">${fmt.n(o.challenges.live)}</div><div class="h">${fmt.n(o.challenges.awaiting)} awaiting approval · ${fmt.n(o.challenges.generated)} generated</div></div>
+    <div class="panel kpi"><div class="l">Flagged</div><div class="v">${fmt.n(s.flagged)}</div><div class="h">gaming probes or injection attempts</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="panel"><h2>Last 14 days</h2>${barChart(o.daily)}</div>
+    <div class="panel"><h2>Self-improvement</h2>${o.improver ? `<div class="row small dim"><span>Last run ${fmt.date(o.improver.started_at)} (${esc(o.improver.trigger)})</span>${statusPill(o.improver.status)}<span class="spacer"></span><span>${fmt.usd(o.improver.cost_usd)}</span></div>
+      <ul class="actions">${(o.improver.actions || []).slice(0, 6).map((a) => `<li><span class="pill acc">${esc(a.kind)}</span> ${esc(a.detail)}</li>`).join("")}</ul>` : '<p class="dim">The improver hasn\'t run yet. It runs daily, or now:</p>'}
+      <div class="row" style="margin-top:10px"><button id="runimp" class="primary">Run improver now</button>${o.judge.pending.length ? `<a href="#/judge">${o.judge.pending.length} judge version(s) pending →</a>` : ""}</div></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><h2>Slices</h2><div class="tw"><table><tr><th>Fault class</th><th>Sessions</th><th>Pass rate</th><th>Avg overall</th><th>Solo avg</th><th>Assisted avg</th><th>Assisted n</th><th>Avg minutes</th></tr>
+    ${o.slices.map((x) => `<tr><td>${esc(x.fault_class)}</td><td>${x.n}</td><td>${fmt.pct(x.pass_rate)}</td><td>${fmt.n(x.avg_overall, 2)}</td><td>${fmt.n(x.solo_overall, 2)}</td><td>${fmt.n(x.assisted_overall, 2)}</td><td>${x.assisted_n}</td><td>${fmt.n(x.avg_minutes, 1)}</td></tr>`).join("") || '<tr><td colspan="8" class="empty">No finished sessions yet.</td></tr>'}</table></div>
+    <p class="small dim">Solo vs assisted is sliced so delegation never silently inflates or deflates scores. Time is context only.</p></div>
+  <div class="panel" style="margin-top:14px"><h2>Models</h2><div class="kv">${Object.entries(o.llm.models).map(([t, m]) => `<div>${esc(t)}</div><div class="mono">${esc(m)}${o.llm.breakers[t]?.open ? ' <span class="pill bad">circuit open</span>' : ""}</div>`).join("")}</div>
+    ${o.llm.mode === "mock" ? '<p class="small dim">Mock mode: no ANTHROPIC_API_KEY set. Deterministic stand-ins run the assistant, judge (heuristic), generator and improver.</p>' : ""}</div>`;
+  $("#runimp").onclick = async (e) => { e.target.disabled = true; e.target.textContent = "Running…"; try { await api("/improve", { method: "POST" }); } catch (err) { alert(err.message); } route(); };
+}
+
+function setQueue(n) { const q = $("#qcount"); if (n) { q.hidden = false; q.textContent = n; } else q.hidden = true; }
+
+async function sessions(filter, title, sub) {
+  const qs = new URLSearchParams(filter);
+  const sel = new URLSearchParams(location.hash.split("?")[1] || "");
+  for (const k of ["status", "mode", "q"]) if (sel.get(k)) qs.set(k, sel.get(k));
+  const list = await api("/sessions?" + qs.toString());
+  if (filter.review) setQueue(list.length);
+  app.innerHTML = `<div class="row"><div><h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p></div><span class="spacer"></span>
+    ${filter.review ? "" : `<select id="fs"><option value="">all statuses</option>${["ACTIVE", "COMPLETED", "INCOMPLETE", "FLAGGED"].map((s) => `<option ${sel.get("status") === s ? "selected" : ""}>${s}</option>`).join("")}</select>
+    <select id="fm"><option value="">hiring + practice</option><option ${sel.get("mode") === "hiring" ? "selected" : ""}>hiring</option><option ${sel.get("mode") === "practice" ? "selected" : ""}>practice</option></select>`}
+    <form id="qf"><input id="q" placeholder="receipt, name or email" value="${esc(sel.get("q") || "")}"></form>
+    <button id="csv">Export CSV</button></div>
+  <div class="panel tw" style="padding:0"><table><tr><th>Candidate</th><th>Challenge</th><th>Status</th><th>Overall</th><th>Submits</th><th>Ask</th><th>Hints</th><th>Review</th><th>Cost</th><th>Started</th></tr>
+  ${list.map((s) => `<tr class="click" data-id="${esc(s.id)}"><td>${who(s)}</td><td>${esc(s.challenge_title || s.fault_class)} <span class="dim small">d${s.difficulty}</span></td><td>${statusPill(s.status)}</td>
+    <td class="mono">${fmt.n(s.overall, 2)}</td><td>${s.submits}</td><td>${s.ask_count}</td><td>${s.hints_used || ""}</td><td>${reviewPill(s.review_status)}</td><td class="mono small">${fmt.usd(s.cost_usd)}</td><td class="small dim">${fmt.date(s.created_at)}</td></tr>
+    ${filter.review && (s.review_reasons || []).length ? `<tr><td colspan="10" class="small dim" style="padding-top:0">${(s.review_reasons || []).map(esc).join(" · ")}</td></tr>` : ""}`).join("") || `<tr><td colspan="10" class="empty">${filter.review ? "The queue is empty. Nice." : "No sessions yet. Run the curl command to create one."}</td></tr>`}</table></div>`;
+  app.querySelectorAll("tr.click").forEach((tr) => (tr.onclick = () => (location.hash = "#/s/" + tr.dataset.id)));
+  const upd = () => { const p = new URLSearchParams(); if ($("#fs")?.value) p.set("status", $("#fs").value); if ($("#fm")?.value) p.set("mode", $("#fm").value); if ($("#q").value.trim()) p.set("q", $("#q").value.trim()); location.hash = (filter.review ? "#/queue?" : "#/sessions?") + p.toString(); };
+  if ($("#fs")) { $("#fs").onchange = upd; $("#fm").onchange = upd; }
+  $("#qf").onsubmit = (e) => { e.preventDefault(); upd(); };
+  $("#csv").onclick = async () => { const res = await api("/export.csv"); const blob = await res.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "termer-sessions.csv"; a.click(); };
+}
+
+route();
+</script>
 </body>
 </html>
