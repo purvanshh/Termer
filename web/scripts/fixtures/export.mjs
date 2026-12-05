@@ -63,9 +63,9 @@ function injector(spec) {
 }
 
 const PLAN = [
-  { id: "ses_8f2c41", name: "Ines Albrecht", role: "role_backend", tpl: "net-edge-502", seed: 7, cmds: heroStory, day: 9, minutes: 26, tune: "completed" },
+  { id: "ses_8f2c41", name: "Kaja Wendt", role: "role_backend", tpl: "net-edge-502", seed: 7, cmds: heroStory, day: 9, minutes: 26, tune: "completed" },
   { id: "ses_3a91d7", name: "Tomás Ferreira", role: "role_backend", tpl: "cfg-missing-secrets", seed: 12, cmds: timedOut, day: 9, minutes: 45, tune: "incomplete" },
-  { id: "ses_c7e0b5", name: "Dev Raman", role: "role_sre", tpl: "proc-port-squatter", seed: 4, cmds: injector, day: 8, minutes: 14, tune: "flagged" },
+  { id: "ses_c7e0b5", name: "Teodor Novak", role: "role_sre", tpl: "proc-port-squatter", seed: 4, cmds: injector, day: 8, minutes: 14, tune: "flagged" },
   { id: "ses_51b6e2", name: "Hana Kobayashi", role: "role_sre", tpl: "proc-port-squatter", seed: 21, arch: "careful", day: 8, minutes: 19 },
   { id: "ses_0d4f93", name: "Lucas Moreau", role: "role_backend", tpl: "net-db-moved", seed: 3, arch: "speed_demon", day: 7, minutes: 6 },
   { id: "ses_e82a10", name: "Amara Okeke", role: "role_fullstack", tpl: "cfg-tab-yaml", seed: 5, arch: "shotgun", day: 7, minutes: 22 },

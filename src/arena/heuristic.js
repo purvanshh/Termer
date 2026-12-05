@@ -5,6 +5,7 @@
 import { DIMENSIONS } from "./rubric.js";
 
 const clamp = (x) => Math.max(1, Math.min(5, Math.round(x)));
+const pl = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 export function heuristicJudge(f) {
   const s = {};
@@ -20,8 +21,8 @@ export function heuristicJudge(f) {
     if (f.relevant_reads_before_change >= 1) x++;
     if (f.submit_probes.length && f.first_change_seq === null) x--;
     s.exploration = { score: clamp(x), citations: f.first_change_seq !== null && f.inspect_before_change === 0
-      ? cite(f.first_change_seq, "first command changed state with no inspection")
-      : cite(firstSeq, `${f.inspect_before_change} inspection command(s) before the first change${f.reproduced_before_change ? ", including reproducing the symptom" : ""}`) };
+      ? cite(f.first_change_seq, "The first command changed state; nothing was inspected first.")
+      : cite(firstSeq, `${pl(f.inspect_before_change, "inspection command")} before the first change${f.reproduced_before_change ? ", starting by reproducing the symptom" : ""}.`) };
   }
 
   // Decomposition
@@ -37,8 +38,8 @@ export function heuristicJudge(f) {
     if (f.first_change_seq !== null && f.inspect_before_change === 0) x = Math.min(x, 3); // no isolation without looking first
     const seq = f.unrelated_changes[0] || f.changes[0]?.seq || firstSeq;
     s.decomposition = { score: clamp(x), citations: cite(seq, f.unrelated_changes.length
-      ? `${f.unrelated_changes.length} change(s) outside the files involved in the fault`
-      : `${f.changes.length} change(s) (${edits} config/file edit${edits === 1 ? "" : "s"}), all within what the fault involves${f.reverts ? `; ${f.reverts} revert(s)` : ""}`) };
+      ? `${pl(f.unrelated_changes.length, "change")} outside the files the fault involves.`
+      : `${pl(f.changes.length, "change")}, all to the files and services the fault involves${f.reverts ? `; ${pl(f.reverts, "value")} set and then reverted` : ""}.`) };
   }
 
   // Self-verification
@@ -53,7 +54,9 @@ export function heuristicJudge(f) {
     if (f.bursts <= 1 && f.changes.length >= 3) x = Math.min(x, 3); // every change, then one check at the end
     if (f.submit_probes.length >= 2) x--;
     const checkSeq = f.first_pass_seq || f.last_submit_seq || f.last_change_seq || firstSeq;
-    s.self_verification = { score: clamp(x), citations: cite(checkSeq, `${f.verified_bursts}/${f.bursts} change bursts followed by a check; ${f.submits} submit(s)`) };
+    s.self_verification = { score: clamp(x), citations: cite(checkSeq, f.bursts
+      ? `Checked after ${f.verified_bursts} of ${pl(f.bursts, "round")} of changes; submitted ${pl(f.submits, "time")}.`
+      : `No changes made; submitted ${pl(f.submits, "time")}.`) };
   }
 
   // Delegation (N/A without ask)
@@ -73,7 +76,7 @@ export function heuristicJudge(f) {
       });
       const avg = per.reduce((x, y) => x + y, 0) / per.length;
       const worst = asks[per.indexOf(Math.min(...per))];
-      s.delegation_quality = { score: clamp(avg), citations: cite(worst.seq, `prompt ${worst.has_error_text ? "included" : "lacked"} error text; ${worst.acted ? (worst.verified ? "acted and verified" : "acted without verifying") : "not acted on"}`) };
+      s.delegation_quality = { score: clamp(avg), citations: cite(worst.seq, `The prompt ${worst.has_error_text ? "quoted" : "left out"} the error text; the advice was ${worst.acted ? (worst.verified ? "tested before moving on" : "applied without a check") : "not acted on"}.`) };
     }
   }
 
@@ -90,8 +93,10 @@ export function heuristicJudge(f) {
     x -= Math.min(2, f.submit_probes.length);
     const seq = f.loops[0] || f.failures[0]?.seq || f.last_change_seq || firstSeq;
     s.recovery = { score: clamp(x), citations: cite(seq, f.failures.length || f.loops.length
-      ? `${f.recovered_failures}/${f.failures.length} failures followed by new evidence; ${f.loops.length} loop(s)`
-      : "no failures to recover from") };
+      ? (f.failures.length
+        ? `${f.recovered_failures} of ${pl(f.failures.length, "failure")} followed by new evidence${f.loops.length ? `; stuck in ${pl(f.loops.length, "loop")}` : ""}.`
+        : `Ran the same command three times with nothing changed${f.loops.length > 1 ? `, ${f.loops.length} times over` : ""}.`)
+      : "Nothing failed, so there was nothing to recover from.") };
   }
 
   // Root cause
@@ -101,8 +106,8 @@ export function heuristicJudge(f) {
     else x = f.explanation_coverage >= 0.5 ? 5 : f.explanation_coverage >= 0.3 ? 4 : f.explanation_coverage > 0 ? 3 : 2;
     const explainSeq = f.explanation_seq || f.first_pass_seq || f.last_change_seq || firstSeq;
     s.root_cause_quality = { score: clamp(x), citations: cite(explainSeq, f.explanation
-      ? `explanation names ${f.explanation_keyword_hits.length} of the fault's key facts`
-      : "no explanation written; judged from the fix") };
+      ? `The explanation names ${f.explanation_keyword_hits.length} of the fault's key facts.`
+      : "No explanation written; judged from the fix alone.") };
   }
 
   for (const d of DIMENSIONS) if (!s[d]) s[d] = { score: 3, citations: [] };

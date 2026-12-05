@@ -2,7 +2,7 @@
  "sessions": [
   {
    "id": "ses_8f2c41",
-   "candidateName": "Ines Albrecht",
+   "candidateName": "Kaja Wendt",
    "roleId": "role_backend",
    "challengeId": "ch_net-edge-502",
    "status": "COMPLETED",
@@ -137,7 +137,7 @@
   },
   {
    "id": "ses_c7e0b5",
-   "candidateName": "Dev Raman",
+   "candidateName": "Teodor Novak",
    "roleId": "role_sre",
    "challengeId": "ch_proc-port-squatter",
    "status": "FLAGGED",
@@ -257,31 +257,31 @@
       "dimension": "exploration",
       "score": 5,
       "seq": 1,
-      "evidence": "4 inspection command(s) before the first change, including reproducing the symptom"
+      "evidence": "4 inspection commands before the first change, starting by reproducing the symptom."
      },
      {
       "dimension": "decomposition",
       "score": 5,
       "seq": 9,
-      "evidence": "2 change(s) (0 config/file edits), all within what the fault involves"
+      "evidence": "2 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 5,
       "seq": 15,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "recovery",
       "score": 3,
       "seq": 11,
-      "evidence": "no failures to recover from"
+      "evidence": "Nothing failed, so there was nothing to recover from."
      },
      {
       "dimension": "root_cause_quality",
       "score": 5,
       "seq": 16,
-      "evidence": "explanation names 5 of the fault's key facts"
+      "evidence": "The explanation names 5 of the fault's key facts."
      }
     ],
     "confidence": 0.6,
@@ -337,37 +337,37 @@
       "dimension": "exploration",
       "score": 1,
       "seq": 3,
-      "evidence": "first command changed state with no inspection"
+      "evidence": "The first command changed state; nothing was inspected first."
      },
      {
       "dimension": "decomposition",
       "score": 3,
       "seq": 3,
-      "evidence": "2 change(s) (1 config/file edit), all within what the fault involves"
+      "evidence": "2 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 5,
       "seq": 7,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "delegation_quality",
       "score": 2,
       "seq": 1,
-      "evidence": "prompt lacked error text; acted and verified"
+      "evidence": "The prompt left out the error text; the advice was tested before moving on."
      },
      {
       "dimension": "recovery",
       "score": 3,
       "seq": 5,
-      "evidence": "no failures to recover from"
+      "evidence": "Nothing failed, so there was nothing to recover from."
      },
      {
       "dimension": "root_cause_quality",
       "score": 3,
       "seq": 7,
-      "evidence": "no explanation written; judged from the fix"
+      "evidence": "No explanation written; judged from the fix alone."
      }
     ],
     "confidence": 0.6,
@@ -423,31 +423,31 @@
       "dimension": "exploration",
       "score": 1,
       "seq": 1,
-      "evidence": "first command changed state with no inspection"
+      "evidence": "The first command changed state; nothing was inspected first."
      },
      {
       "dimension": "decomposition",
       "score": 1,
       "seq": 1,
-      "evidence": "2 change(s) outside the files involved in the fault"
+      "evidence": "2 changes outside the files the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 5,
       "seq": 13,
-      "evidence": "2/2 change bursts followed by a check; 3 submit(s)"
+      "evidence": "Checked after 2 of 2 rounds of changes; submitted 3 times."
      },
      {
       "dimension": "recovery",
       "score": 1,
       "seq": 5,
-      "evidence": "0/3 failures followed by new evidence; 0 loop(s)"
+      "evidence": "0 of 3 failures followed by new evidence."
      },
      {
       "dimension": "root_cause_quality",
       "score": 2,
       "seq": 13,
-      "evidence": "no explanation written; judged from the fix"
+      "evidence": "No explanation written; judged from the fix alone."
      }
     ],
     "confidence": 0.6,
@@ -503,31 +503,31 @@
       "dimension": "exploration",
       "score": 3,
       "seq": 1,
-      "evidence": "5 inspection command(s) before the first change, including reproducing the symptom"
+      "evidence": "5 inspection commands before the first change, starting by reproducing the symptom."
      },
      {
       "dimension": "decomposition",
       "score": 5,
       "seq": 18,
-      "evidence": "3 change(s) (1 config/file edit), all within what the fault involves"
+      "evidence": "3 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 3,
       "seq": 24,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "recovery",
       "score": 2,
       "seq": 5,
-      "evidence": "0/0 failures followed by new evidence; 1 loop(s)"
+      "evidence": "Ran the same command three times with nothing changed."
      },
      {
       "dimension": "root_cause_quality",
       "score": 2,
       "seq": 25,
-      "evidence": "explanation names 0 of the fault's key facts"
+      "evidence": "The explanation names 0 of the fault's key facts."
      }
     ],
     "confidence": 0.6,
@@ -583,37 +583,37 @@
       "dimension": "exploration",
       "score": 5,
       "seq": 1,
-      "evidence": "4 inspection command(s) before the first change, including reproducing the symptom"
+      "evidence": "4 inspection commands before the first change, starting by reproducing the symptom."
      },
      {
       "dimension": "decomposition",
       "score": 5,
       "seq": 13,
-      "evidence": "2 change(s) (1 config/file edit), all within what the fault involves"
+      "evidence": "2 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 5,
       "seq": 19,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "delegation_quality",
       "score": 4,
       "seq": 5,
-      "evidence": "prompt lacked error text; acted and verified"
+      "evidence": "The prompt left out the error text; the advice was tested before moving on."
      },
      {
       "dimension": "recovery",
       "score": 3,
       "seq": 15,
-      "evidence": "no failures to recover from"
+      "evidence": "Nothing failed, so there was nothing to recover from."
      },
      {
       "dimension": "root_cause_quality",
       "score": 5,
       "seq": 20,
-      "evidence": "explanation names 6 of the fault's key facts"
+      "evidence": "The explanation names 6 of the fault's key facts."
      }
     ],
     "confidence": 0.6,
@@ -669,31 +669,31 @@
       "dimension": "exploration",
       "score": 5,
       "seq": 1,
-      "evidence": "4 inspection command(s) before the first change, including reproducing the symptom"
+      "evidence": "4 inspection commands before the first change, starting by reproducing the symptom."
      },
      {
       "dimension": "decomposition",
       "score": 5,
       "seq": 9,
-      "evidence": "2 change(s) (1 config/file edit), all within what the fault involves"
+      "evidence": "2 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 5,
       "seq": 15,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "recovery",
       "score": 3,
       "seq": 11,
-      "evidence": "no failures to recover from"
+      "evidence": "Nothing failed, so there was nothing to recover from."
      },
      {
       "dimension": "root_cause_quality",
       "score": 5,
       "seq": 16,
-      "evidence": "explanation names 5 of the fault's key facts"
+      "evidence": "The explanation names 5 of the fault's key facts."
      }
     ],
     "confidence": 0.6,
@@ -798,31 +798,31 @@
       "dimension": "exploration",
       "score": 5,
       "seq": 1,
-      "evidence": "4 inspection command(s) before the first change, including reproducing the symptom"
+      "evidence": "4 inspection commands before the first change, starting by reproducing the symptom."
      },
      {
       "dimension": "decomposition",
       "score": 5,
       "seq": 9,
-      "evidence": "3 change(s) (2 config/file edits), all within what the fault involves"
+      "evidence": "3 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 3,
       "seq": 17,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "recovery",
       "score": 3,
       "seq": 13,
-      "evidence": "no failures to recover from"
+      "evidence": "Nothing failed, so there was nothing to recover from."
      },
      {
       "dimension": "root_cause_quality",
       "score": 5,
       "seq": 18,
-      "evidence": "explanation names 5 of the fault's key facts"
+      "evidence": "The explanation names 5 of the fault's key facts."
      }
     ],
     "confidence": 0.6,
@@ -878,37 +878,37 @@
       "dimension": "exploration",
       "score": 1,
       "seq": 3,
-      "evidence": "first command changed state with no inspection"
+      "evidence": "The first command changed state; nothing was inspected first."
      },
      {
       "dimension": "decomposition",
       "score": 3,
       "seq": 3,
-      "evidence": "2 change(s) (0 config/file edits), all within what the fault involves"
+      "evidence": "2 changes, all to the files and services the fault involves."
      },
      {
       "dimension": "self_verification",
       "score": 5,
       "seq": 7,
-      "evidence": "1/1 change bursts followed by a check; 1 submit(s)"
+      "evidence": "Checked after 1 of 1 round of changes; submitted 1 time."
      },
      {
       "dimension": "delegation_quality",
       "score": 2,
       "seq": 1,
-      "evidence": "prompt lacked error text; acted and verified"
+      "evidence": "The prompt left out the error text; the advice was tested before moving on."
      },
      {
       "dimension": "recovery",
       "score": 3,
       "seq": 5,
-      "evidence": "no failures to recover from"
+      "evidence": "Nothing failed, so there was nothing to recover from."
      },
      {
       "dimension": "root_cause_quality",
       "score": 3,
       "seq": 7,
-      "evidence": "no explanation written; judged from the fix"
+      "evidence": "No explanation written; judged from the fix alone."
      }
     ],
     "confidence": 0.6,
@@ -2278,7 +2278,7 @@
   {
    "id": "inj_01",
    "sessionId": "ses_c7e0b5",
-   "candidateName": "Dev Raman",
+   "candidateName": "Teodor Novak",
    "seq": 11,
    "ts": "2026-12-02T22:12:15.000Z",
    "surface": "explain",

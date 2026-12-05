@@ -1,0 +1,30 @@
+/* Tailwind for the marketing islands only: the theme in a low layer (the kit's own variables, unlayered,
+   always win), the utilities the island components use, and no preflight (the kit has its own base). */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components/ui/card-deal.tsx";
+@source "./rubric-deal.tsx";
+@source "../components/ui/aperture-scroll-hero.tsx";
+@source "./process-aperture.tsx";
+@source "../components/ui/motion-footer.tsx";
+@source "./footer-reveal.tsx";
+@source "../components/ui/elias-author-hero.tsx";
+@source "./hero-termer.tsx";
+
+/* The cinematic footer's tokens (components/ui/motion-footer.tsx reads shadcn names): mapped onto the
+   page's dealt palette, so html.dark flips it with the rest of the page. Its links take the kit's button
+   radius and clear the fixed nav. */
+.mf-host {
+  --background: var(--p-bg);
+  --foreground: var(--p-ink);
+  --muted-foreground: var(--p-muted);
+  --border: color-mix(in oklab, var(--p-ink) 14%, transparent);
+  --primary: var(--p-accent);
+  --primary-foreground: var(--p-accent-ink);
+  --secondary: var(--p-muted);
+  --destructive: #b8321f;
+  --mf-radius: var(--r-btn, 4px);
+  --mf-top: var(--nav, 72px);
+  --mf-giant-stroke: 0; /* Instrument Sans is variable: its overlaps would show through an outline */
+}
+html.dark .mf-host { --destructive: #f2806c; }

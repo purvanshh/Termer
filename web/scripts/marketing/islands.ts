@@ -1,0 +1,31 @@
+// Builds the marketing pages' React islands with esbuild (React and motion in a shared chunk), plus one
+// Tailwind stylesheet compiled from the island components only (no preflight, so the kit keeps its base).
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { readdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+export async function buildIslands() {
+  // the islands share one copy of React (and motion) through split chunks; old chunks go first
+  const out = join(root, "public/islands");
+  for (const f of readdirSync(out, { withFileTypes: true })) if (f.isFile() && f.name.startsWith("chunk-")) rmSync(join(out, f.name));
+  await build({
+    absWorkingDir: root,
+    entryPoints: ["islands/hero-termer.tsx", "islands/rubric-deal.tsx", "islands/process-aperture.tsx", "islands/footer-reveal.tsx"],
+    outdir: "public/islands",
+    bundle: true,
+    splitting: true,
+    chunkNames: "chunk-[hash]",
+    minify: true,
+    format: "esm",
+    jsx: "automatic",
+    target: "es2022",
+    tsconfig: "tsconfig.json",
+    define: { "process.env.NODE_ENV": '"production"' },
+    logLevel: "warning",
+  });
+  execFileSync(join(root, "node_modules/.bin/tailwindcss"), ["-i", "islands/islands.css", "-o", "public/islands/islands.css", "--minify"], { cwd: root, stdio: "pipe" });
+}

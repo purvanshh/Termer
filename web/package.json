@@ -4,9 +4,13 @@
   "private": true,
   "description": "Termer by purvansh: the marketing site and recruiter app for terminal-native engineering assessments.",
   "scripts": {
+    "marketing": "node scripts/marketing/build.ts",
+    "fixtures": "node scripts/fixtures/export.mjs",
+    "predev": "node scripts/marketing/build.ts",
     "dev": "next dev",
+    "prebuild": "node scripts/marketing/build.ts",
     "build": "next build",
-    "start": "npx serve out",
+    "start": "npx --yes serve out",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
@@ -14,7 +18,9 @@
     "@tanstack/react-query": "5.108.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "gsap": "3.15.1",
     "lucide-react": "1.87.0",
+    "motion": "12.43.0",
     "next": "16.5.0",
     "next-themes": "0.4.6",
     "react": "19.3.1",
@@ -24,13 +30,16 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^22",
     "@types/react": "19.3.3",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
-  }
+  },
+  "type": "module"
 }
