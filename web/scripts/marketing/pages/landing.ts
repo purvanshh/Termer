@@ -197,7 +197,7 @@ function roles(): Raw {
     return html`<a class="card card--row span-4" href="/for/${r}/">
       <h3>${role.label}</h3>
       <p>${live.length ? `Live: ${live.map((f) => FAULTS[f].label.toLowerCase()).join(", ")}.` : "Runs the shared networking, process and config challenges."}${soon.length ? ` Next: ${soon.map((f: FaultClass) => FAULTS[f].label.toLowerCase()).join(", ")}.` : ""}</p>
-      <div class="panel panel--flush"><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 420px; --ax: 24px; --ay-sm: 16px"><div class="logp" role="img" aria-label="${`An example fault from a ${role.label.toLowerCase()} challenge`}">${ROLE_LOG[r]!.map(([cls, text]) => html`<div class="ln ${cls}">${text}</div>`)}</div></div></div></div>
+      <div class="panel panel--flush panel--metal"><div class="metal" data-metal aria-hidden="true"></div><div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 420px; --ax: 24px; --ay-sm: 16px"><div class="logp" role="img" aria-label="${`An example fault from a ${role.label.toLowerCase()} challenge`}">${ROLE_LOG[r]!.map(([cls, text]) => html`<div class="ln ${cls}">${text}</div>`)}</div></div></div></div>
     </a>`;
   };
   return html`<section class="section g2 ground-surface" id="roles" aria-labelledby="roles-h">
@@ -278,7 +278,7 @@ export function landing(): Page {
     title: "Termer: terminal hiring tests for engineering teams",
     description: "Candidates fix a broken service in a simulated shell; Termer scores how they worked, with every score citing the command behind it.",
     css: ["ui/window/fragment.css"],
-    islands: ["hero-termer", "rubric-deal", "process-aperture"],
+    islands: ["hero-termer", "rubric-deal", "process-aperture", "roles-metal"],
     body: html`<main id="top">
 ${hero()}
 ${product()}
