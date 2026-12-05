@@ -176,3 +176,50 @@ async function createSession(request, env, url, settings) {
   console.log(JSON.stringify({ evt: "session_created", session_id: sid, mode, role: role.id, challenge: pick.id, fault_class: spec.fault_class }));
   return text(`SESSION ${sid} ${await sessionToken(env, sid)}\n${j.welcome}\n`);
 }
+
+async function command(request, env, sid) {
+  const auth = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!safeEqual(auth, await sessionToken(env, sid))) return text("This session token isn't valid.\n", 401);
+  let form;
+  try { form = await request.formData(); } catch { return text("Bad request.\n", 400); }
+  const input = String(form.get("input") ?? "").slice(0, 9000);
+  const cseq = Number(form.get("cseq")) || null;
+  const res = await stubFor(env, sid).fetch("https://do/cmd", { method: "POST", body: JSON.stringify({ input, cseq }) });
+  const replayed = res.headers.get("x-termer-replayed");
+  return text(await res.text(), res.status, replayed ? { "x-termer-replayed": replayed } : {});
+}
+
+async function report(env, sid, token, settings) {
+  if (!safeEqual(token, await reportToken(env, sid))) return text("This report link isn't valid.\n", 403);
+  const s = row(await env.DB.prepare(`SELECT * FROM sessions WHERE id = ?`).bind(sid).first());
+  if (!s) return text("No such session (it may be past the retention window).\n", 404);
+  if (s.mode !== "practice") return text("Hiring sessions are reviewed by a human; no automated report is shown.\n", 403);
+  if (s.status === "ACTIVE" || s.judge_status === "pending") return text("Still scoring your session. Try again in a minute.\n", 202);
+  const j = await latestJudgeResult(env, sid);
+  const ch = await getChallenge(env, s.challenge_id);
+  const out = [`Termer practice report · ${ch?.title || s.fault_class}`, ""];
+  out.push(`Result: ${s.passed ? `PASSED (${s.submits} submit${s.submits === 1 ? "" : "s"}${s.hints_used ? `, ${s.hints_used} hint${s.hints_used === 1 ? "" : "s"}` : ""})` : "not passed"}`);
+  if (s.elapsed_minutes) out.push(`Time: ${s.elapsed_minutes} min (context only, never scored)`);
+  if (j?.scores) {
+    out.push("", "How you worked (1–5):");
+    for (const d of DIMENSIONS) {
+      const v = j.scores[d];
+      const ev = (j.rationale || []).find((r) => r.dimension === d);
+      out.push(`  ${LABELS[d].padEnd(20)} ${v === null || v === undefined ? "n/a" : "●".repeat(v) + "○".repeat(5 - v)}  ${ev ? clip(ev.evidence, 90) : ""}`);
+    }
+    if (j.overall !== null) out.push("", `Overall: ${j.overall} / 5`);
+    if (j.summary) out.push("", clip(j.summary, 500));
+  } else if (!s.passed) {
+    out.push("", "Process scores are only computed once the verifier passes. Diagnosis is the skill: try again.");
+  }
+  if (s.candidate_id) {
+    const c = await getCandidate(env, s.candidate_id);
+    const skill = c?.skill || {};
+    if (Object.keys(skill).length) {
+      out.push("", "Your fault-repair profile (Elo, starts at 1000):");
+      for (const [fc, v] of Object.entries(skill)) out.push(`  ${fc.padEnd(12)} ${v.rating}  (${v.plays} session${v.plays === 1 ? "" : "s"})`);
+    }
+  }
+  out.push("", "Next: run the command again and type practice. Difficulty adapts to your results.", "");
+  return text(out.join("\n"));
+}
