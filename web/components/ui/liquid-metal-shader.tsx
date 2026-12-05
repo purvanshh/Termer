@@ -220,7 +220,7 @@ export function LiquidMetalShader({
       highlight: parseHexColor(highlightColor, "#ffffff"),
       interactive,
       metal: parseHexColor(metalColor, "#ccd0e2"),
-      pixelRatio: clamp(pixelRatio, 0.75, 2),
+      pixelRatio: clamp(pixelRatio, 0.3, 2),
       reduceMotion,
       scale: clamp(scale, 0.6, 2.4),
       speed: clamp(speed, 0, 1.5),
@@ -317,12 +317,15 @@ export function LiquidMetalShader({
       y: 0.5,
     };
 
+    // the box's size, kept by the ResizeObserver: reading layout inside every frame forces a reflow per
+    // canvas per frame, which is what made scrolling past the shaders stutter (Safari worst of all)
+    const box = { width: renderRoot.clientWidth, height: renderRoot.clientHeight };
+
     function resize() {
       const settings = settingsRef.current;
       const ratio = Math.min(window.devicePixelRatio || 1, settings.pixelRatio);
-      const rect = renderRoot.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width * ratio));
-      const height = Math.max(1, Math.round(rect.height * ratio));
+      const width = Math.max(1, Math.round(box.width * ratio));
+      const height = Math.max(1, Math.round(box.height * ratio));
       if (renderCanvas.width !== width || renderCanvas.height !== height) {
         renderCanvas.width = width;
         renderCanvas.height = height;
@@ -408,7 +411,13 @@ export function LiquidMetalShader({
       setWebGLAvailable(false);
     }
 
-    const resizeObserver = new ResizeObserver(invalidate);
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (entry) {
+        box.width = entry.contentRect.width;
+        box.height = entry.contentRect.height;
+      }
+      invalidate();
+    });
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       visible = Boolean(entry?.isIntersecting);
       if (visible) invalidate();

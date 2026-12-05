@@ -1,13 +1,10 @@
 // The roles section's panels: a slow liquid-metal ground (components/ui/liquid-metal-shader.tsx) behind each
-// role's terminal fragment, in place of the lit sand. Six panels sit on two screens; a small budget keeps at
-// most three shaders live (the three panels nearest the middle of the screen), tearing down the rest, so the
-// page never holds more than three WebGL contexts. Before a shader mounts, and wherever WebGL is refused, the
-// panel keeps the page's lit ground.
+// role's terminal fragment, in place of the lit sand. Six panels sit on two screens; only the ones on screen
+// draw. Before a shader mounts, and wherever WebGL is refused, the panel keeps the page's still metal.
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { LiquidMetalShader } from "@/components/ui/liquid-metal-shader";
 
-const LIVE = 3;
 const isDark = () => document.documentElement.classList.contains("dark");
 
 // Warm silver from the page's stone palette: a bright metal on the evening grade, a softer pewter on the light one
@@ -30,28 +27,18 @@ const POURS = [
   { scale: 1.05, distortion: 0.52, speed: 0.35 },
 ];
 
-// The budget: every panel reports how near the middle of the screen it is; the nearest LIVE get a shader
+// Mounting: every panel's shader starts once, as the section comes near, and stays. Creating and tearing
+// down WebGL contexts while the page scrolls compiles a shader mid-scroll, a visible hitch (worst in Safari).
+// Each shader pauses itself while its panel is off screen, so a parked context costs memory, not frames.
 const hosts = [...document.querySelectorAll<HTMLElement>("#roles [data-metal]")];
-const visible = new Set<HTMLElement>();
 const listeners = new Map<HTMLElement, (on: boolean) => void>();
-function allot() {
-  const mid = innerHeight / 2;
-  const ranked = [...visible]
-    .map((h) => { const r = h.getBoundingClientRect(); return { h, d: Math.abs(r.top + r.height / 2 - mid) }; })
-    .sort((a, b) => a.d - b.d)
-    .slice(0, LIVE)
-    .map((x) => x.h);
-  for (const [h, set] of listeners) set(ranked.includes(h));
-}
+const section = document.getElementById("roles");
 const io = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (e.isIntersecting) visible.add(e.target as HTMLElement);
-    else visible.delete(e.target as HTMLElement);
-  }
-  allot();
-}, { threshold: [0, 0.25, 0.5, 0.75, 1] });
-let pending = 0;
-addEventListener("scroll", () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(allot); }, { passive: true });
+  if (!entries.some((e) => e.isIntersecting)) return;
+  io.disconnect();
+  for (const set of listeners.values()) set(true);
+}, { rootMargin: "50% 0px" });
+if (section) io.observe(section);
 
 function MetalGround({ host, index }: { host: HTMLElement; index: number }) {
   const [live, setLive] = useState(false);
@@ -59,19 +46,17 @@ function MetalGround({ host, index }: { host: HTMLElement; index: number }) {
 
   useEffect(() => {
     listeners.set(host, setLive);
-    io.observe(host);
     const mo = new MutationObserver(() => setDark(isDark()));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {
       listeners.delete(host);
-      io.unobserve(host);
       mo.disconnect();
     };
   }, [host]);
 
   if (!live) return null;
   const pour = POURS[index % POURS.length]!;
-  return <LiquidMetalShader className="metal__surface" style={dark ? STILL.dark : STILL.light} {...(dark ? TONES.dark : TONES.light)} {...pour} pixelRatio={1} />;
+  return <LiquidMetalShader className="metal__surface" style={dark ? STILL.dark : STILL.light} {...(dark ? TONES.dark : TONES.light)} {...pour} pixelRatio={0.5} />;
 }
 
 hosts.forEach((host, index) => {

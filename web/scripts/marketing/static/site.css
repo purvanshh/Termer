@@ -142,7 +142,11 @@ html:not(.dark) .theme-toggle .tt-moon { display: block; }
 /* three-up rows share their tracks (title, line, panel), so a line that wraps further pushes every panel in the row down together */
 @media (min-width: 1024px) {
   /* one panel height for both rows, so all six cards come out the same size */
-  #roles .grid { --roles-p: clamp(340px, 30vw - 20px, 420px); grid-auto-rows: auto auto var(--roles-p); align-content: start; }
+  /* the panel also follows the screen's height, so on a short laptop screen (1280x650 at 125% Windows scaling) each row still fits one screen */
+  #roles .grid { --roles-p: clamp(220px, min(30vw - 20px, 100svh - 430px), 420px); grid-auto-rows: auto auto var(--roles-p); align-content: start; }
+  /* and the section never clips: each screen's row is at least its content, so the two rows can't run into each other */
+  main > section#roles.g2 { height: auto; min-height: calc(2 * 100svh); }
+  main > section#roles.g2 > .wrap { grid-template-rows: repeat(2, minmax(max-content, 1fr)); height: auto; }
   #roles .grid > .card { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; align-content: stretch; }
   #roles .grid > .card > .panel { align-self: stretch; }
 }
@@ -612,8 +616,8 @@ html:not(.dark) #roles .panel--metal > .metal { background: #8a877f url(/metal/m
 .film__sound {
   position: absolute; top: 16px; right: 16px; z-index: 2; display: inline-flex; align-items: center; gap: 8px;
   height: 44px; padding: 0 16px 0 14px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: var(--r-btn);
-  background: rgb(12 12 11 / 0.62); color: #f2f1ec; font: 500 14px/1 var(--font-text); cursor: pointer;
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  /* a solid tint, not a backdrop blur: a blur over a playing video repaints every frame (Safari drops frames) */
+  background: rgb(12 12 11 / 0.8); color: #f2f1ec; font: 500 14px/1 var(--font-text); cursor: pointer;
   transition: background-color .2s, border-color .2s, transform .15s;
 }
 .film__sound:hover { background: rgb(12 12 11 / 0.8); border-color: rgb(255 255 255 / 0.3); }
