@@ -41,7 +41,7 @@ export function checks(c) {
 const TYPES = ["text", "name", "email", "links", "choice"];
 const BUILTINS = ["challenge", "practice", "start", "help", "site", "web", "website", "clear", "exit", "quit", "logout"];
 // Keys the script and the server already use for session details.
-const RESERVED = ["id", "mode", "role", "idem", "pow", "consent", "os", "shell", "term", "cols", "commands", "eggs", "total", "status", "notes"];
+const RESERVED = ["id", "mode", "role", "idem", "pow", "consent", "os", "shell", "term", "cols", "commands", "eggs", "total", "status", "notes", "api_key"];
 
 export function checkConfig(c) {
   const problems = [];
@@ -176,7 +176,7 @@ export function runCommandWindows(origin, role) {
 }
 
 // What both clients show, taken from the config once
-function scriptData(c, { role, settings } = {}) {
+function scriptData(c, { role, settings, byok } = {}) {
   const msg = { ...DEFAULT_MESSAGES, ...c.messages };
   const a = settings || arenaSettings(c);
   const practice = a.practice !== false;
@@ -188,14 +188,16 @@ function scriptData(c, { role, settings } = {}) {
     consent: (a.consent || []).map((l) => l.replace("{retention}", String(a.retentionDays ?? 90))),
     words: practice ? /\b(challenge|practice|help)\b/ : /\b(challenge|help)\b/,
     role: role || "",
+    // ask for an optional API key: the Worker says whether it would use one (no operator key, BYOK on)
+    byok: byok ?? a.byok !== false,
   };
 }
 
 // The PowerShell client. The whole config goes in as one line of JSON inside a single-quoted here-string,
 // which PowerShell never expands, so nothing from the config can run as code. Non-ASCII is escaped, so the
 // script is plain ASCII however Windows PowerShell 5.1 decodes the download.
-export function renderPowerShell(template, c, origin, { role, settings } = {}) {
-  const d = scriptData(c, { role, settings });
+export function renderPowerShell(template, c, origin, { role, settings, byok } = {}) {
+  const d = scriptData(c, { role, settings, byok });
   const begin = d.msg.begin.split(d.words).filter(Boolean)
     .map((t) => ({ t, a: /^(challenge|practice|help)$/.test(t) && (d.practice || t !== "practice") }));
   const data = {
@@ -203,6 +205,7 @@ export function renderPowerShell(template, c, origin, { role, settings } = {}) {
     run: runCommandWindows(origin, role),
     role: d.role,
     practice: d.practice,
+    byok: d.byok,
     prompt: c.company.prompt,
     title: `${c.company.name} · ${c.role.title}`,
     details: c.role.details || "",
@@ -253,7 +256,7 @@ export function renderPowerShell(template, c, origin, { role, settings } = {}) {
     .replace("__CONFIG__", () => json);
 }
 
-export function renderScript(template, c, origin, { role, settings } = {}) {
+export function renderScript(template, c, origin, { role, settings, byok } = {}) {
   const Q = c.questions;
   const run = runCommand(origin, role);
   const msg = { ...DEFAULT_MESSAGES, ...c.messages };
@@ -295,6 +298,7 @@ export function renderScript(template, c, origin, { role, settings } = {}) {
     `RUN=${q(run)}`,
     `ROLE=${q(role || "")}`,
     `PRACTICE=${practice ? 1 : 0}`,
+    `BYOK=${(byok ?? a.byok !== false) ? 1 : 0}`,
     `ID_PREFIX=${q(c.idPrefix)}`,
     `PS_NAME=${q(c.company.prompt)}`,
     `TITLE=${q(`${c.company.name} · ${c.role.title}`)}`,

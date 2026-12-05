@@ -14,6 +14,7 @@ import { instantiate } from "./challenges.js";
 import { pickForPractice, pickForRole } from "./elo.js";
 import { DIMENSIONS, LABELS } from "./rubric.js";
 import { sha256, uuid, clip } from "./util.js";
+import { byokAllowed, checkKey, looksLikeKey } from "./byok.js";
 
 const RULES = rules(config);
 const EMAIL_KEY = Object.keys(RULES).find((k) => RULES[k].kind === "email");
@@ -157,8 +158,17 @@ async function createSession(request, env, url, settings) {
   if (pick.template_id) spec = instantiate(pick.template_id, seed);
   else spec = (await getChallenge(env, pick.id)).spec;
 
+  // Bring your own key: only the Durable Object ever sees it; D1 and the logs get where the AI came from
+  let byok = null, ai = env.LLM_MODE !== "mock" && env.ANTHROPIC_API_KEY ? "operator" : "deterministic", aiNote = "";
+  const offered = String(form.get("api_key") ?? "").trim();
+  if (offered && byokAllowed(env, settings)) {
+    if (!looksLikeKey(offered)) aiNote = "shape";
+    else if ((await checkKey(offered)) === "rejected") aiNote = "rejected";
+    else { byok = offered; ai = "byok"; }
+  }
+
   const sid = uuid();
-  const front = { commands: clip(get("commands"), 1500), eggs: clip(get("eggs"), 200), os: clip(get("os"), 40), term: clip(get("term"), 60),
+  const front = { ai, commands: clip(get("commands"), 1500), eggs: clip(get("eggs"), 200), os: clip(get("os"), 40), term: clip(get("term"), 60),
     cols: Number(get("cols")) || null, seconds_before_start: Number(get("total")) || null, country: request.cf?.country || "" };
   const intake = mode === "hiring" ? answers : email ? { [EMAIL_KEY]: email } : {};
   await env.DB.prepare(`INSERT INTO sessions (id, idempotency_key, mode, candidate_id, role_id, challenge_id, challenge_seed, fault_class, difficulty, status, intake, front, ip_hash, created_at)
@@ -166,14 +176,14 @@ async function createSession(request, env, url, settings) {
     .bind(sid, idem || null, mode, candidateId, role.id, pick.id, seed, spec.fault_class, spec.difficulty, J(intake), J(front), ipHash, now()).run();
 
   const info = { sid, mode, role_id: role.id, challenge_id: pick.id, candidate_id: candidateId, fault_class: spec.fault_class, difficulty: spec.difficulty,
-    origin: url.origin, report_token: await reportToken(env, sid) };
-  const r = await stubFor(env, sid).fetch("https://do/init", { method: "POST", body: JSON.stringify({ info, spec }) });
+    origin: url.origin, report_token: await reportToken(env, sid), ai, ai_note: aiNote };
+  const r = await stubFor(env, sid).fetch("https://do/init", { method: "POST", body: JSON.stringify({ info, spec, byok }) });
   if (!r.ok) {
     await env.DB.prepare(`DELETE FROM sessions WHERE id = ?`).bind(sid).run(); // compensating action
     return text("Couldn't start a session just now. Please try again in a minute.\n", 503);
   }
   const j = await r.json();
-  console.log(JSON.stringify({ evt: "session_created", session_id: sid, mode, role: role.id, challenge: pick.id, fault_class: spec.fault_class }));
+  console.log(JSON.stringify({ evt: "session_created", session_id: sid, mode, role: role.id, challenge: pick.id, fault_class: spec.fault_class, ai }));
   return text(`SESSION ${sid} ${await sessionToken(env, sid)}\n${j.welcome}\n`);
 }
 

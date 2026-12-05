@@ -6,7 +6,8 @@
 // checkpoint, and a retried command (same client sequence number) returns the same answer
 // instead of running twice (exactly-once).
 //
-// Storage keys: info, spec, state, last (idempotency), saga, ev:<seq> (the command log).
+// Storage keys: info, spec, state, last (idempotency), saga, ev:<seq> (the command log), and byok: the
+// candidate's own API key, sealed, kept only until the session is judged (src/arena/byok.js).
 
 import config from "../../termer.config.js";
 import { createSession, handle, welcome, DEFAULT_LIMITS } from "./session.js";
@@ -17,6 +18,7 @@ import { flush, judgeAndStore, publish, shadowScore, learn } from "./pipeline.js
 import { insertEvents, now as nowIso } from "./db.js";
 import { summaryOf } from "./pipeline.js";
 import { finalCheck } from "./session.js";
+import { aiEnv, aiLine, seal, unseal } from "./byok.js";
 
 const SAGA_RETRIES = 5;
 
@@ -51,20 +53,34 @@ export class ArenaSession {
     }
   }
 
-  async init({ info, spec }) {
+  async init({ info, spec, byok }) {
     const m = await this.load();
     if (m.state) {
       if (m.state.closed) return Response.json({ ok: false, resumed: false, closed: true }, { status: 409 });
-      return Response.json({ ok: true, resumed: true, welcome: welcome(m.spec, this.limits()) });
+      return Response.json({ ok: true, resumed: true, welcome: this.welcomeText(m.spec, m.info) });
     }
     if (!spec) return Response.json({ ok: false, error: "no such session" }, { status: 404 });
     const state = createSession(spec, { startedAt: nowIso() });
     const deadline = Date.now() + this.settings.timeLimitMinutes * 60_000;
     const fullInfo = { ...info, deadline };
-    await this.ctx.storage.put({ info: fullInfo, spec, state });
+    const put = { info: fullInfo, spec, state };
+    if (byok && info.ai === "byok" && this.env.TERMER_SECRET) put.byok = await seal(this.env.TERMER_SECRET, byok);
+    else if (info.ai === "byok") fullInfo.ai = "deterministic";
+    await this.ctx.storage.put(put);
     await this.ctx.storage.setAlarm(deadline);
     this.mem = { info: fullInfo, spec, state, last: null };
-    return Response.json({ ok: true, resumed: false, welcome: welcome(spec, this.limits()) });
+    return Response.json({ ok: true, resumed: false, welcome: this.welcomeText(spec, fullInfo) });
+  }
+
+  welcomeText(spec, info) {
+    return `${welcome(spec, this.limits())}\n${aiLine(info?.ai || "deterministic", info?.ai_note)}`;
+  }
+
+  // The env and breaker scope this session's model calls use: the operator's, the candidate's key, or mock
+  async ai() {
+    const key = this.mem?.info?.ai === "byok" ? await unseal(this.env.TERMER_SECRET, await this.ctx.storage.get("byok")) : null;
+    const { env, source } = aiEnv(this.env, key);
+    return { env, isolated: source === "byok", source };
   }
 
   limits() {
@@ -87,7 +103,8 @@ export class ArenaSession {
       return new Response(`Time's up (${this.settings.timeLimitMinutes} minutes). Your session has been saved for review.\n\n${this.receipt()}`, { status: 410 });
     }
 
-    const llm = makeLLM(this.env);
+    const ai = await this.ai();
+    const llm = makeLLM(ai.env, { isolated: ai.isolated });
     const r = await handle(m.state, input, { spec: m.spec, ask: makeAsk(llm, m.spec), limits: this.limits(), now: nowIso });
     let body = r.output ? r.output + "\n" : "";
     let status = 200;
@@ -154,12 +171,17 @@ export class ArenaSession {
         await this.ctx.storage.put("saga", saga);
       }
       if (saga.step === "judge") {
+        // a candidate's key gets one judge attempt: a retry could charge them again, so a failure falls
+        // back to the heuristic judge (and the key is deleted below)
+        if (saga.attempts >= 1 && m.info.ai === "byok") await this.ctx.storage.delete("byok");
         const forceHeuristic = saga.attempts >= SAGA_RETRIES - 1;
-        const { result, deferred } = await judgeAndStore(this.env, { ...ctx, forceHeuristic });
+        const ai = await this.ai();
+        const { result, deferred } = await judgeAndStore(this.env, { ...ctx, forceHeuristic, ai });
         await publish(this.env, { sid: m.info.sid, info: m.info, state: m.state, result, deferred, judgeFailed: forceHeuristic });
         saga.step = "learn";
         saga.status = result.status;
         await this.ctx.storage.put("saga", saga);
+        await this.ctx.storage.delete("byok"); // judged: the candidate's key is no longer needed
         ctx.result = result;
       }
       if (saga.step === "learn") {
@@ -176,6 +198,7 @@ export class ArenaSession {
       await this.ctx.storage.put("saga", saga);
       console.log(JSON.stringify({ evt: "saga_retry", session_id: m.info.sid, step: saga.step, attempts: saga.attempts, error: saga.last_error }));
       if (saga.attempts <= SAGA_RETRIES) await this.ctx.storage.setAlarm(Date.now() + Math.min(300_000, 5000 * 2 ** saga.attempts));
+      else await this.ctx.storage.delete("byok");
     }
   }
 

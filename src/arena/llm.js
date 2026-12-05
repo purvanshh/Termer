@@ -34,17 +34,20 @@ export class LLMError extends Error {
   }
 }
 
-// Circuit breaker, per isolate and tier: 3 failures within 60s opens it for 30s.
+// Circuit breaker, per isolate and tier: 3 failures within 60s opens it for 30s. A session on the
+// candidate's own key (opts.isolated) gets breakers of its own, so a bad key can't switch the AI off for
+// everyone else.
 const breakers = new Map();
-function breaker(tier) {
-  if (!breakers.has(tier)) breakers.set(tier, { fails: [], openUntil: 0 });
-  return breakers.get(tier);
+function breaker(tier, own) {
+  const map = own || breakers;
+  if (!map.has(tier)) map.set(tier, { fails: [], openUntil: 0 });
+  return map.get(tier);
 }
 export function breakerState() {
   return Object.fromEntries([...breakers].map(([t, b]) => [t, { open: Date.now() < b.openUntil, recent_failures: b.fails.length }]));
 }
-function recordFailure(tier) {
-  const b = breaker(tier);
+function recordFailure(tier, own) {
+  const b = breaker(tier, own);
   const now = Date.now();
   b.fails = b.fails.filter((t) => now - t < 60_000);
   b.fails.push(now);
@@ -64,6 +67,7 @@ export function makeLLM(env = {}, opts = {}) {
   const client = mode === "live" ? new Anthropic({ apiKey: key, maxRetries: opts.maxRetries ?? 2, timeout: 120_000,
     ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}), ...(opts.fetch ? { fetch: opts.fetch } : {}) }) : null;
   const model = (tier) => env[`MODEL_${tier.toUpperCase()}`] || TIERS[tier];
+  const own = opts.isolated ? new Map() : null;
 
   // call({ tier, system, messages, schema, maxTokens, mock }) → { text, json, model, usage, cost_usd, tokens }
   //   system: string or content blocks (put stable text first so it caches)
@@ -75,7 +79,7 @@ export function makeLLM(env = {}, opts = {}) {
       const r = (await mock?.()) || { text: "" };
       return { text: r.text ?? JSON.stringify(r.json ?? {}), json: r.json ?? null, model: "mock", usage: {}, cost_usd: 0, tokens: 0, mock: true };
     }
-    const b = breaker(tier);
+    const b = breaker(tier, own);
     if (Date.now() < b.openUntil) throw new LLMError("circuit_open", `${tier} circuit open`);
 
     const params = {
@@ -92,7 +96,7 @@ export function makeLLM(env = {}, opts = {}) {
         ? await client.messages.create(params)
         : await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
     } catch (e) {
-      recordFailure(tier);
+      recordFailure(tier, own);
       if (e instanceof Anthropic.RateLimitError) throw new LLMError("rate_limited", e.message);
       if (e instanceof Anthropic.AuthenticationError) throw new LLMError("auth", e.message);
       if (e instanceof Anthropic.BadRequestError) throw new LLMError("bad_request", e.message);

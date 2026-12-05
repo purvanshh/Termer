@@ -21,7 +21,7 @@ __CONFIG__
 $S = @{
   Api = $(if ($env:TERMER_API) { $env:TERMER_API.TrimEnd('/') } else { $C.api })
   Start = Get-Date; Cmds = ''; Eggs = ''; Mode = ''; Sid = ''; Token = ''; Pow = ''; Idem = ''
-  Code = '000'; Body = ''; Answers = @{}; Phase = 'shell'; Done = $false
+  Code = '000'; Body = ''; Answers = @{}; Phase = 'shell'; Done = $false; ApiKey = ''
 }
 $Q = @($C.questions)
 $Total = $Q.Count
@@ -284,6 +284,26 @@ function Solve-Pow {
   }
 }
 
+# Bring your own key: an optional Anthropic API key powers `ask` and the judge for this session only.
+# Typed hidden, sent once over HTTPS, and deleted by the server once the session is scored.
+function Ask-Key {
+  $S.ApiKey = ''
+  if (-not $C.byok) { return }
+  Write-Host ''
+  if ($env:ANTHROPIC_API_KEY) {
+    $yn = Read-Key 'Use the ANTHROPIC_API_KEY in your environment for Claude as the assistant and judge? (at most about $0.40) [y/N] '
+    if ($yn -eq 'y' -or $yn -eq 'Y') { $S.ApiKey = $env:ANTHROPIC_API_KEY; return }
+  }
+  Dim 'Optional: your Anthropic API key, for Claude as the assistant and judge (at most about $0.40).'
+  Dim "Used for this session only, deleted once you're scored. Press Enter to skip: the session runs deterministic."
+  Write-Host -NoNewline ('key ' + $Arrow + ' ')
+  $sec = Read-Host -AsSecureString
+  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+  try { $S.ApiKey = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)).Trim() }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+  if ($S.ApiKey) { Dim 'Got it (not shown).' }
+}
+
 function Create-Session {
   $form = [ordered]@{}
   for ($i = 0; $i -lt $Total; $i++) { $form[$Q[$i].key] = [string]$S.Answers[$i] }
@@ -295,6 +315,7 @@ function Create-Session {
   $form['os'] = 'Windows ' + [Environment]::OSVersion.Version
   $form['term'] = 'powershell/' + $PSVersionTable.PSVersion
   $form['cols'] = $cols
+  if ($S.ApiKey) { $form['api_key'] = $S.ApiKey }
   Call 30 '/arena/session' $form ''
   if ($S.Code -ne '200') { return $false }
   $nl = $S.Body.IndexOf("`n")
@@ -375,6 +396,7 @@ function Start-Arena {
     }
     for ($i = 0; $i -lt $Total; $i++) { if ($Q[$i].type -eq 'email') { $S.Answers[$i] = $mail } }
   }
+  Ask-Key
   $S.Idem = '{0}-{1}-{2}' -f [int]((Get-Date).ToUniversalTime() - [datetime]'1970-01-01').TotalSeconds, $PID, (Get-Random)
   while ($true) {
     if ($S.Mode -eq 'hiring') { Review }
@@ -382,7 +404,7 @@ function Start-Arena {
     Dim ('Starting a session' + $Ellip)
     $S.Pow = ''
     Solve-Pow
-    if (Create-Session) { break }
+    if (Create-Session) { $S.ApiKey = ''; break }
     if ($S.Code -eq '422') { Err (Clip $S.Body 300); if ($S.Mode -ne 'hiring') { $S.Done = $true; Leave }; continue }
     if ($S.Code -eq '000') { Err "Couldn't reach $($S.Api). Check your connection, then run the command again."; $S.Done = $true; Leave }
     Err (Clip $S.Body.Trim() 400); $S.Done = $true; Leave

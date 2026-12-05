@@ -79,7 +79,14 @@ npm run play -- --sessions 12 --review --bias recovery:-1 --improve
                                       # simulate a cohort + biased reviewers, watch the improver react
 ```
 
-Without `ANTHROPIC_API_KEY`, Termer runs in **mock mode**: the assistant gives canned advice, the judge is the deterministic heuristic judge, the generator re-seeds built-in templates, and the improver uses a bias-correction proposal. Everything works offline; add a key for the real agents.
+### Bring your own key
+
+The live demo has no Anthropic key of its own, so each session runs one of two ways, and the welcome text says which:
+
+- **Your key**: when a session starts, the client asks (hidden input, Enter to skip) for an optional Anthropic API key, or offers the `ANTHROPIC_API_KEY` already in your shell. Claude then powers `ask` and the judge for that session only, at most about $0.40 on your account: a 20k-token `ask` budget on Haiku plus one judge call. The key is checked with Anthropic's free models list, sent once over HTTPS (on stdin, never on `curl`'s command line), kept encrypted in that session's Durable Object, and deleted as soon as the session is scored. It's never written to the database, logs or session record, and shadow scoring and the improver never use it.
+- **No key**: the session is **deterministic**. The assistant gives scripted advice and the judge is the heuristic judge: same log in, same scores out, no model calls.
+
+A deployment with its own `ANTHROPIC_API_KEY` uses that for everyone and doesn't ask, so a hiring cohort is judged alike. `BYOK=false` turns the prompt off. Without any key, the generator re-seeds built-in templates and the improver uses a bias-correction proposal; everything works offline.
 
 ## Deploy to Cloudflare
 

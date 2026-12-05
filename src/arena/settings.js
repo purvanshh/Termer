@@ -10,6 +10,7 @@ export const ARENA_DEFAULTS = {
       faultClasses: ["networking", "process", "file_config"], difficulty: 2, weights: DEFAULT_WEIGHTS },
   ],
   practice: true,
+  byok: true, // candidates may bring their own Anthropic key when the deployment has none (src/arena/byok.js)
   timeLimitMinutes: 45,
   askCalls: 20,
   askTokens: 20000,
@@ -48,6 +49,7 @@ export function arenaSettings(config, env = {}) {
   a.autoPromoteJudge = bool(env.AUTO_PROMOTE_JUDGE, a.autoPromoteJudge);
   a.improverBudgetUsd = num(env.IMPROVER_BUDGET_USD, a.improverBudgetUsd);
   a.timeLimitMinutes = num(env.ARENA_TIME_LIMIT_MINUTES, a.timeLimitMinutes);
+  a.byok = bool(env.BYOK, a.byok);
   return a;
 }
 

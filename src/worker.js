@@ -15,6 +15,7 @@ import PS_TEMPLATE from "./termer.ps1";
 import DASHBOARD from "./admin/dashboard.html";
 import { checkConfig, renderPowerShell, renderScript, runCommand, runCommandWindows } from "./render.js";
 import { arenaSettings } from "./arena/settings.js";
+import { byokAllowed } from "./arena/byok.js";
 import { handleArena, text } from "./arena/api.js";
 import { handleAdmin } from "./admin/api.js";
 import { landingPage } from "./landing.js";
@@ -54,7 +55,8 @@ export default {
       const key = `${ps ? "ps" : "sh"}|${origin}|${role}`;
       if (!scripts.has(key)) {
         if (scripts.size > 64) scripts.clear();
-        scripts.set(key, ps ? renderPowerShell(PS_TEMPLATE, config, origin, { role, settings }) : renderScript(TEMPLATE, config, origin, { role, settings }));
+        const byok = byokAllowed(env, settings);
+        scripts.set(key, ps ? renderPowerShell(PS_TEMPLATE, config, origin, { role, settings, byok }) : renderScript(TEMPLATE, config, origin, { role, settings, byok }));
       }
       return text(scripts.get(key));
     }

@@ -42,10 +42,12 @@ const intake = config.questions.map((q) => {
     default: return "A careful answer with enough real words in it\n";
   }
 }).join("");
-const keys = ["help\n", "whoami\n", "challenge\n", "y", intake, "\n", "help\n", "ps\n", "curl -i http://shop.internal/\n", "submit\n", "quit\n", "y"].join("");
+// the optional API key prompt (when the Worker would use one) gets Enter: this run stays deterministic
+const keyPrompt = /^BYOK=1$/m.test(script) ? "\n" : "";
+const keys = ["help\n", "whoami\n", "challenge\n", "y", intake, keyPrompt, "\n", "help\n", "ps\n", "curl -i http://shop.internal/\n", "submit\n", "quit\n", "y"].join("");
 const dir = mkdtempSync(join(tmpdir(), "termer-"));
 writeFileSync(join(dir, "tty"), keys);
-const out = spawnSync("bash", [], { input: script, encoding: "utf8", env: { ...process.env, TERMER_TTY: join(dir, "tty"), TERMER_API: origin }, timeout: 120000 });
+const out = spawnSync("bash", [], { input: script, encoding: "utf8", env: { ...process.env, ANTHROPIC_API_KEY: "", TERMER_TTY: join(dir, "tty"), TERMER_API: origin }, timeout: 120000 });
 const transcript = out.stdout + out.stderr;
 for (const [needle, what] of [["Someone who reads the manual", "hidden command"], ["Before you start", "consent"], ["Here's what you wrote", "intake review"],
   ["simulated machine", "session welcome"], ["NAME", "ps in the arena"], ["FAIL", "submit (generic failure)"], ["Session closed", "receipt"]]) {

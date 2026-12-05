@@ -26,11 +26,13 @@ export function summaryOf(state, spec) {
   };
 }
 
-export async function judgeAndStore(env, { sid, info, spec, state, events, settings, forceHeuristic = false, shadow = null }) {
+// ai: { env, isolated } for the session's own model calls (a candidate's key, src/arena/byok.js); shadow
+// scoring passes none, so it always runs on the operator's settings and never spends a candidate's key.
+export async function judgeAndStore(env, { sid, info, spec, state, events, settings, forceHeuristic = false, shadow = null, ai = null }) {
   const role = info.role_id ? await getRole(env, info.role_id) : null;
   const version = shadow || (await activeJudgeVersion(env));
   const overBudget = (state.ask.cost_usd || 0) >= settings.sessionBudgetUsd;
-  const llm = makeLLM(forceHeuristic || overBudget ? { LLM_MODE: "mock" } : env);
+  const llm = makeLLM(forceHeuristic || overBudget ? { LLM_MODE: "mock" } : ai?.env || env, { isolated: !!ai?.isolated });
   const r = await judgeSession({
     llm, env, spec, events, summary: summaryOf(state, spec), version, weights: role?.weights || version.weights,
     cached: (h) => cachedJudgeResult(env, h),
@@ -72,7 +74,7 @@ export async function shadowScore(env, ctx) {
   const candidates = await judgeVersions(env, ["candidate", "promotable"]);
   const out = [];
   for (const v of candidates.slice(0, 2)) {
-    try { out.push((await judgeAndStore(env, { ...ctx, shadow: v })).result.judge_version); }
+    try { out.push((await judgeAndStore(env, { ...ctx, shadow: v, ai: null })).result.judge_version); }
     catch (e) { console.log(JSON.stringify({ evt: "shadow_failed", version: v.id, error: String(e).slice(0, 200) })); }
   }
   return out;

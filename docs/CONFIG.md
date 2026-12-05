@@ -93,6 +93,7 @@ arena: {
 | --- | --- |
 | `roles` | Seeded into D1 on first use (existing roles aren't overwritten; edit them in the dashboard). `faultClasses` ⊆ `networking`, `process`, `file_config`. `difficulty` 1–5 is the target. `weights` drive the overall score (weighted mean of applicable dimensions). |
 | `practice` | Enables `practice`: unlimited sessions, adaptive difficulty (Elo per fault class), a personal report, no human review. |
+| `byok` | Default `true`. When the deployment has no `ANTHROPIC_API_KEY`, the client asks for an optional key of the candidate's own, which powers `ask` and the judge for that session only (sealed in the session's Durable Object, deleted once scored). Env override: `BYOK`. |
 | `timeLimitMinutes` | The session closes itself at the limit (a Durable Object alarm) and is judged. |
 | `askCalls`, `askTokens` | Per-session assistant budget. |
 | `sessionBudgetUsd` | Hard cap on LLM spend per session. `ask` stops at the cap minus a judge reserve; if the cap is hit, the judge falls back to heuristic scores and the session goes to review. |

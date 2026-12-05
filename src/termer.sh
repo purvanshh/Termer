@@ -36,6 +36,7 @@ STOKEN=""
 CODE=""
 BODY=""
 POW=""
+APIKEY=""
 TOTAL=${#KEYS[@]}
 ANSWERS=()
 NL=$'\n'
@@ -281,6 +282,29 @@ solve_pow() {
   done
 }
 
+# Bring your own key: an optional Anthropic API key powers `ask` and the judge for this session only.
+# Typed hidden, sent once over HTTPS on stdin (never on curl's command line, where ps would show it),
+# and deleted by the server once the session is scored. Without one the session runs deterministic.
+ask_key() {
+  local yn k
+  APIKEY=""
+  [ "$BYOK" = 1 ] || return 0
+  echo
+  if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+    printf 'Use the ANTHROPIC_API_KEY in your environment for Claude as the assistant and judge? (at most about $0.40) [y/N] '
+    yn=""; IFS= read -r -n 1 yn || stop; echo
+    case "$yn" in y|Y) APIKEY="$ANTHROPIC_API_KEY"; return 0 ;; esac
+  fi
+  dim "Optional: your Anthropic API key, for Claude as the assistant and judge (at most about \$0.40)."
+  dim "Used for this session only, deleted once you're scored. Press Enter to skip: the session runs deterministic."
+  k=""
+  IFS= read -r -s -p "key › " k || stop
+  echo
+  APIKEY=$(trim "$k")
+  [ -n "$APIKEY" ] && dim "Got it (not shown)."
+  return 0
+}
+
 create_session() {
   local args=() i first tag
   for ((i = 0; i < TOTAL; i++)); do args+=(--data-urlencode "${KEYS[$i]}=${ANSWERS[$i]:-}"); done
@@ -297,7 +321,12 @@ create_session() {
     --data-urlencode "term=${TERM:-}"
     --data-urlencode "cols=$(tput cols 2>/dev/null || echo)"
   )
-  http 30 -X POST "$API/arena/session" "${args[@]}"
+  if [ -n "$APIKEY" ]; then
+    args+=(--data-urlencode "api_key@-")
+    http 30 -X POST "$API/arena/session" "${args[@]}" <<< "$APIKEY"
+  else
+    http 30 -X POST "$API/arena/session" "${args[@]}"
+  fi
   [ "$CODE" = 200 ] || return 1
   first=${BODY%%"$NL"*}
   read -r tag SID STOKEN <<< "$first"
@@ -391,13 +420,14 @@ start_arena() {
     for ((i = 0; i < TOTAL; i++)); do [ "${TYPE[$i]}" = email ] && ANSWERS[$i]="$e"; done
   fi
   IDEM="$(date +%s)-$$-$RANDOM$RANDOM"
+  ask_key
   while :; do
     [ "$MODE" = hiring ] && review
     echo
     dim "Starting a session…"
     POW=""
     solve_pow || true
-    if create_session; then break; fi
+    if create_session; then APIKEY=""; break; fi
     case "$CODE" in
       422) err "$(clip "$BODY" 300)"; [ "$MODE" = hiring ] || exit 1 ;;
       000) err "Couldn't reach $API. Check your connection, then run the command again."; exit 1 ;;
