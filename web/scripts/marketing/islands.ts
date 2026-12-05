@@ -2,7 +2,7 @@
 // Tailwind stylesheet compiled from the island components only (no preflight, so the kit keeps its base).
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -30,4 +30,11 @@ export async function buildIslands() {
     logLevel: "warning",
   });
   execFileSync(join(root, "node_modules/.bin/tailwindcss"), ["-i", "islands/islands.css", "-o", "public/islands/islands.css", "--minify"], { cwd: root, stdio: "pipe" });
+  // a component's own stylesheet (a CSS module) comes out beside its island: it joins islands.css, the one
+  // island stylesheet every page links
+  const extra = readdirSync(out).filter((f) => f.endsWith(".css") && f !== "islands.css");
+  if (extra.length) {
+    appendFileSync(join(out, "islands.css"), extra.map((f) => readFileSync(join(out, f), "utf8")).join("\n"));
+    for (const f of extra) rmSync(join(out, f));
+  }
 }
