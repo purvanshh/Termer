@@ -92,3 +92,60 @@ npx wrangler secret put ANTHROPIC_API_KEY   # optional: real agents instead of m
 Then `curl -sL termer.<your-subdomain>.workers.dev | bash`. For your own domain, uncomment `routes` in `wrangler.toml`. Until `TERMER_SECRET` is set, the arena politely refuses to start sessions.
 
 Optional: `RESULTS_WEBHOOK_URL` receives a JSON row whenever a session is scored (ATS, Slack, Zapier). Uncomment the `[ai]` binding in `wrangler.toml` to add dense embeddings to rubric retrieval.
+
+## Make it yours
+
+Everything candidates see is in **[`termer.config.js`](termer.config.js)**: company, role, logo, pages, hidden commands, intake questions, closing lines, theme, and the `arena` section (roles, fault classes, difficulty, score weights, time limit, `ask` budget, per-session cost cap, retention, auto-promotion policies). The [config reference](docs/CONFIG.md) covers every option. `npm run preview` prints the finished script.
+
+Roles can also be created in the dashboard. Share `curl -sL <host>/r/<role> | bash` for a role-specific challenge.
+
+## Models and cost
+
+| Tier | Default model | Used for |
+| --- | --- | --- |
+| ask | `claude-haiku-5-5` | the in-session assistant (budgeted: 20 calls / 20k tokens by default) |
+| generate | `claude-sonnet-5-5` | the challenge generator agent |
+| judge | `claude-opus-5-5` | trajectory scoring (structured output, prompt-cached instructions) |
+| improve | `claude-opus-5-5` | rubric proposals from human disagreements |
+
+Override any tier with `MODEL_ASK`, `MODEL_GENERATE`, `MODEL_JUDGE`, `MODEL_IMPROVE`. Opus and Sonnet calls opt into server-side refusal fallbacks. A circuit breaker short-circuits a failing tier; the judge then falls back to heuristic scores, marks the session `JUDGE_UNAVAILABLE` and routes it to a human. Every session carries its own cost (`ask` + judge), capped by `sessionBudgetUsd` (default $0.50).
+
+## Trust and safety
+
+- **The verifier is the floor.** No process score without a passing `submit`.
+- **Every score cites evidence.** Citations are checked against the log; invented ones are replaced by the heuristic score and flagged.
+- **Candidate text is data, not instructions.** It reaches the judge inside nonce-tagged delimiters, with instruction-like spans neutralised. Attempts are surfaced to reviewers, never auto-penalised.
+- **Secrets are redacted** from `ask` prompts before they're stored or sent.
+- **The fault spec never leaves the server.** Not to the candidate, not to the assistant.
+- **Exactly-once commands.** Each command carries a client sequence number; retries replay the stored answer. Sessions survive disconnects and resume from the last checkpoint.
+- **Abuse limits.** Proof-of-work before a session, per-network rate limits, one hiring attempt per email per role, a 2,000-command cap.
+- **Humans own adverse decisions.** Termer never rejects anyone automatically.
+- **Retention.** Sessions are purged after `retentionDays` (default 90). Reviewers can export any session as JSON for a candidate who asks.
+
+## Development
+
+```bash
+npm test                      # 79 tests: world, challenges, session, judge, gates, κ, Elo, LLM client, script/server parity, bash client
+npm run validate:challenges   # every template × 50 seeds: broken, solvable, deterministic, non-trivial
+npm run calibrate             # design anchors (careful > speed demon, ...) and golden-set κ
+npm run calibrate -- --gate   # the CI regression gate
+npm run smoke                 # full end-to-end against `npm run dev`
+```
+
+Export real human reviews with `curl -H "Authorization: Bearer $ADMIN_TOKEN" <host>/api/golden.json > calibration/golden.json` and `npm run calibrate -- --baseline` to pin the κ baseline CI enforces.
+
+| Path | What it is |
+| --- | --- |
+| `termer.config.js` | Your deployment: the only file most people edit |
+| `src/termer.sh` | The client script template (bash 3.2+) |
+| `src/render.js`, `src/validate.js` | Config checks, script rendering, intake answer validation |
+| `src/worker.js` | Routes, cron entrypoint |
+| `src/arena/world.js`, `verify.js`, `session.js` | The simulated machine, the verifier, the command grammar |
+| `src/arena/challenges.js`, `spec.js`, `validate.js`, `generator.js` | Built-in templates, the spec contract, pass@k validation, the generator agent |
+| `src/arena/features.js`, `heuristic.js`, `judge.js`, `gates.js`, `rubric.js`, `retrieval.js` | Assessment |
+| `src/arena/kappa.js`, `elo.js`, `improver.js` | Calibration, learned difficulty, the self-improvement loop |
+| `src/arena/do.js`, `pipeline.js`, `api.js`, `db.js` | Durable Object sessions, the close saga, candidate API, D1 |
+| `src/admin/` | Dashboard and its API |
+| `migrations/` | D1 schema |
+
+[MIT](LICENSE) · Termer by purvansh
