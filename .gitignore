@@ -5,3 +5,6 @@ dist/
 *.csv
 .DS_Store
 calibration/golden.json
+
+# the launch film project (its sources, node_modules, frames and renders): only the encoded film ships, from web/scripts/marketing/static/film
+video/
