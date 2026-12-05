@@ -160,7 +160,6 @@ function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
       { label: "Product", href: local("/#product") },
       { label: "Rubric", href: local("/#rubric") },
       { label: "How it works", href: "/how-it-works/" },
-      { label: "Sign in", href: "/app/" },
     ],
   };
   return html`<footer class="footer closing" id="contact" aria-labelledby="close-h">
@@ -192,7 +191,6 @@ function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
         <div class="span-2 footer__col"><h3>Project</h3><ul>
           <li><a href="${SOURCE}">Source code</a></li>
           <li><a href="/docs/run-a-challenge/">For candidates</a></li>
-          <li><a href="/app/">Sign in</a></li>
         </ul></div>
       </div>
       <div class="footer__legal">
