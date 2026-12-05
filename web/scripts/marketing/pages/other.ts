@@ -1,6 +1,6 @@
-// /how-it-works, /pricing and /docs/run-a-challenge.
+// /how-it-works and /docs/run-a-challenge.
 import { html, raw, type Raw } from "../html.ts";
-import { DEMO, MAIN_ACTION, arrow, type Page } from "../layout.ts";
+import type { Page } from "../layout.ts";
 import { DIMENSION_LABELS } from "../../../lib/roles.ts";
 import type { CommandEvent, Dimension } from "../../../lib/api/types.ts";
 import { logOf, sessionById, splitHero, termLines, terminal, challengeOf, rationaleCard } from "./shared.ts";
@@ -109,68 +109,6 @@ ${calibrationMethod()}
   };
 }
 
-// ---------------------------------------------------------------- pricing
-export function pricing(): Page {
-  const plans = [
-    { name: "Practice", who: "For engineers who want to practise", price: "Free", note: "Unlimited practice sessions", lines: ["Every live challenge", "Adaptive difficulty across sessions", "A process report after each session"], cta: { label: "Try a challenge", href: "/docs/run-a-challenge/" } },
-    { name: "Team", who: "For teams hiring for a few roles", price: "Per open role", note: "Billed monthly while a role is open", lines: ["Unlimited candidates per role", "Replay, scores and overrides", "Generated challenges, approved by you", "CSV and webhook export"], cta: { label: MAIN_ACTION, href: DEMO }, featured: true },
-    { name: "Enterprise", who: "For hiring at scale or under audit", price: "Custom", note: "Annual agreement", lines: ["Everything in Team", "SSO and role-based access", "A custom rubric, checked against your raters", "Your own retention window"], cta: { label: "Contact sales", href: DEMO } },
-  ];
-  const qa: [string, string][] = [
-    ["What counts as an open role?", "A role that can receive candidates. Pausing a role stops billing for it; its sessions stay readable."],
-    ["Do you charge per candidate?", "No. A Team role takes as many candidates as you send it."],
-    ["Who pays for the AI calls?", "We do. Each session has a cost cap, and the dashboard shows the cost per session."],
-    ["Can candidates practise first?", "Yes. Practice is free and uses the same challenges, so nobody meets the format for the first time in an interview."],
-    ["Is there a free trial for Team?", "We run your first role with you during the demo, so you see real sessions before you pay."],
-  ];
-  return {
-    path: "/pricing/",
-    title: "Termer pricing: free practice, Team per open role, Enterprise",
-    description: "Practice is free for engineers. Team is priced per open role with unlimited candidates. Enterprise adds SSO, a custom rubric and your own retention window.",
-    navCurrent: "Pricing",
-    body: html`<main id="top">
-<section class="hero hero--statement" data-enter aria-labelledby="hero-h">
-  <div class="wrap"><div class="hero-text hero__in">
-    <div>
-      <h1 id="hero-h">Pricing per open role, with free practice</h1>
-      <p class="hero__lead">Teams pay for the roles they are hiring for, never per candidate. Engineers practise on the same challenges for free.</p>
-      <div class="btn-row"><a class="btn btn--primary" href="${DEMO}">${MAIN_ACTION}${arrow}</a><a class="btn btn--secondary" href="#plans">Compare plans</a></div>
-    </div>
-    <dl class="hero__facts">
-      <div><dt>Practice</dt><dd>Free, unlimited</dd></div>
-      <div><dt>Team</dt><dd>Per open role</dd></div>
-      <div><dt>Candidates per role</dt><dd>No limit</dd></div>
-      <div><dt>Session cost cap</dt><dd>$0.50 of AI calls</dd></div>
-    </dl>
-  </div></div>
-</section>
-<section class="section" id="plans" aria-labelledby="plans-h">
-  <div class="wrap">
-    <div class="section-head"><h2 id="plans-h">Plans. <span class="muted">Every plan runs the same challenges and the same judge.</span></h2></div>
-    <div class="grid">
-      ${plans.map((p) => html`<article class="card card--plan span-4${p.featured ? " is-featured" : ""}">
-        <h3>${p.name}</h3>
-        <p class="muted">${p.who}</p>
-        <div class="price"><span class="t-stat">${p.price}</span></div>
-        <p class="t-small muted">${p.note}</p>
-        <a class="btn ${p.featured ? "btn--primary" : "btn--secondary"}" href="${p.cta.href}">${p.cta.label}</a>
-        <ul class="plan-lines stack-2">${p.lines.map((l) => html`<li>${l}</li>`)}</ul>
-      </article>`)}
-    </div>
-  </div>
-</section>
-<section class="section" id="questions" aria-labelledby="q-h">
-  <div class="wrap">
-    <div class="grid grid--top">
-      <div class="span-5 stack-6"><h2 id="q-h">Questions about pricing</h2><a class="link" href="${DEMO}">Email us a question</a></div>
-      <div class="faq span-6 start-7">${qa.map(([q, a]) => html`<div class="faq__item"><h3>${q}</h3><p>${a}</p></div>`)}</div>
-    </div>
-  </div>
-</section>
-</main>`,
-  };
-}
-
 // ---------------------------------------------------------------- docs: run a challenge
 export function consentNotice(retentionDays = 90): Raw {
   return html`<div class="ui ui-panel consent" role="note" aria-label="The consent notice shown before a challenge starts">
@@ -262,6 +200,6 @@ export function docs(): Page {
   </div>
 </section>
 </main>`,
-    close: { heading: "Hiring engineers? Run these yourself.", line: "Practice challenges are free, so try one before you book a demo." },
+    close: { heading: "Hiring engineers? Run these yourself.", line: "Practice challenges are open to anyone. Try one, then read how the judge scored it." },
   };
 }

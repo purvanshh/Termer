@@ -76,7 +76,7 @@ function ProcessSheet({ sheet }: { sheet: Sheet }) {
           <p className="t-lead sh__lead">{PROCESS_LEAD}</p>
           <div className="btn-row">
             <a className="btn btn--primary" href={sheet.demo}>
-              Book a demo
+              See the source code
               <Arrow />
             </a>
             <a className="btn btn--secondary" href="/how-it-works/">

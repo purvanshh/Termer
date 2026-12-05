@@ -2,11 +2,11 @@
 // up. The page is static HTML (the design kit owns its DOM), so this replaces the generator's static
 // footer.closing, which stays the footer when scripts don't run.
 import { createRoot } from "react-dom/client";
-import { CalendarDays, SquareTerminal } from "lucide-react";
+import { CalendarDays, CodeXml, SquareTerminal } from "lucide-react";
 import { CinematicFooter, type FooterLink } from "@/components/ui/motion-footer";
 import { FOOTER_COPYRIGHT, FOOTER_GIANT, FOOTER_HEADING, FOOTER_MARQUEE, FOOTER_OWNER, type FooterData, type FooterLinkData } from "./footer-copy";
 
-const ICONS = { calendar: <CalendarDays />, terminal: <SquareTerminal /> };
+const ICONS = { calendar: <CalendarDays />, terminal: <SquareTerminal />, code: <CodeXml /> };
 const link = (l: FooterLinkData): FooterLink => ({ ...l, icon: l.icon ? ICONS[l.icon] : undefined });
 
 const old = document.querySelector<HTMLElement>("footer.closing");

@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Elias, type EliasBook } from "@/components/ui/elias-author-hero";
 import type { Cite, HeroChallenge, HeroData, TermLine } from "./hero-data";
 
-const DEMO = "mailto:hello@termer.example?subject=Termer%20demo";
+const SOURCE = "https://github.com/purvanshh/Termer";
 
 // The page's own buttons (the kit's primary with its arrow, and the secondary), so the hero draws each action
 // exactly as the nav and the closing do
@@ -151,8 +151,9 @@ function HeroTermer({ data, splash }: { data: HeroData; splash: boolean }) {
         roles: ["Networking", "Process", "Config"],
         headline: ["Terminal hiring tests", "for engineers"],
         description: "Candidates debug a broken service in a simulated shell. Six process scores, each citing the command behind it.",
+        note: "A student project, built in the open to learn how engineering work can be judged.",
         actions: [
-          { label: "Book a demo", href: DEMO, node: <a className="btn btn--primary" href={DEMO}>Book a demo<Arrow /></a> },
+          { label: "See the source code", href: SOURCE, node: <a className="btn btn--primary" href={SOURCE}>See the source code<Arrow /></a> },
           { label: "Try a challenge", href: "/docs/run-a-challenge/", node: <a className="btn btn--secondary" href="/docs/run-a-challenge/">Try a challenge</a> },
         ],
       }}
@@ -174,11 +175,6 @@ function HeroTermer({ data, splash }: { data: HeroData; splash: boolean }) {
         messages: data.rationale,
         counter: "Score",
       }}
-      socialLinks={[
-        { label: "How it works", href: "/how-it-works/", external: false },
-        { label: "Pricing", href: "/pricing/", external: false },
-        { label: "Run a challenge", href: "/docs/run-a-challenge/", external: false },
-      ]}
       motion={{
         letter: { perCharacter: 0.032, pauseAfterPunctuation: 0.3, beforeSeal: 1.2, sealHold: 4 },
         letterTilt: 0,

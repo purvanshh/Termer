@@ -10,8 +10,9 @@ import { html, raw, type Raw } from "./html.ts";
 import { ROLES, ROLE_TYPES } from "../../lib/roles.ts";
 import { FOOTER_COPYRIGHT, type FooterData } from "../../islands/footer-copy.ts";
 
-export const DEMO = "mailto:hello@termer.example?subject=Termer%20demo";
-export const MAIN_ACTION = "Book a demo";
+// Termer is a student project built in the open: the main action is reading its source
+export const SOURCE = "https://github.com/purvanshh/Termer";
+export const MAIN_ACTION = "See the source code";
 
 const ARROW = raw('<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>');
 const CHEV = raw('<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>');
@@ -21,7 +22,7 @@ const MOON = raw('<svg class="tt-moon" width="16" height="16" viewBox="0 0 16 16
 export const arrow = ARROW;
 
 export type Page = {
-  path: string; // "/" or "/pricing/"
+  path: string; // "/" or "/how-it-works/"
   title: string;
   description: string;
   body: Raw;
@@ -106,7 +107,6 @@ export const NAV = [
   { label: "Rubric", href: "/#rubric" },
   { label: "Roles", href: "/#roles", menu: true },
   { label: "Calibration", href: "/how-it-works/#calibration" },
-  { label: "Pricing", href: "/pricing/" },
 ];
 
 function nav(p: Page): Raw {
@@ -136,7 +136,7 @@ function nav(p: Page): Raw {
     </nav>
     <div class="nav__actions">
       <button class="btn btn--secondary theme-toggle" type="button" data-theme-toggle aria-label="Switch to light theme">${SUN}${MOON}</button>
-      <a class="btn btn--primary" href="${DEMO}">${MAIN_ACTION}</a>
+      <a class="btn btn--primary" href="${SOURCE}">${MAIN_ACTION}</a>
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -145,7 +145,7 @@ function nav(p: Page): Raw {
 </header>`;
 }
 
-const DEFAULT_CLOSE = { heading: "Hire engineers by watching them think.", line: "Practice challenges are free for anyone with a terminal, so try one before you book." };
+const DEFAULT_CLOSE = { heading: "Hire engineers by watching them think.", line: "Every challenge runs in a terminal in the browser, and every line of Termer is open to read." };
 
 function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
   const local = (href: string) => (p.path === "/" && href.startsWith("/#") ? href.slice(1) : href);
@@ -153,14 +153,13 @@ function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
   const island: FooterData = {
     line: opts.line,
     primary: [
-      { label: MAIN_ACTION, href: DEMO, icon: "calendar", accent: true },
+      { label: MAIN_ACTION, href: SOURCE, icon: "code", accent: true },
       { label: "Try a challenge", href: "/docs/run-a-challenge/", icon: "terminal" },
     ],
     secondary: [
       { label: "Product", href: local("/#product") },
       { label: "Rubric", href: local("/#rubric") },
       { label: "How it works", href: "/how-it-works/" },
-      { label: "Pricing", href: "/pricing/" },
       { label: "Sign in", href: "/app/" },
     ],
   };
@@ -169,7 +168,7 @@ function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
     <div class="closing__cta close--word">
       <div class="section-head--split">
         <div><h2 id="close-h">${opts.heading}</h2><p class="t-lead">${opts.line}</p></div>
-        <a class="btn btn--primary" href="${DEMO}">${MAIN_ACTION}${ARROW}</a>
+        <a class="btn btn--primary" href="${SOURCE}">${MAIN_ACTION}${ARROW}</a>
       </div>
       <p class="close__word" aria-hidden="true">Termer</p>
     </div>
@@ -177,7 +176,7 @@ function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
       <div class="grid">
         <div class="span-4 stack-4">
           <a class="nav__logo" href="/">Termer</a>
-          <p class="footer__lede">Terminal hiring tests, scored on process.</p>
+          <p class="footer__lede">Terminal hiring tests, scored on process. A student project by purvansh, built to learn how engineering work can be measured.</p>
         </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul>
           <li><a href="${local("/#product")}">Product</a></li>
@@ -190,8 +189,8 @@ function closing(p: Page, opts = DEFAULT_CLOSE): Raw {
         <div class="span-2 footer__col"><h3>More roles</h3><ul>
           ${ROLE_TYPES.slice(3).map((r) => html`<li><a href="/for/${r}/">${ROLES[r].short}</a></li>`)}
         </ul></div>
-        <div class="span-2 footer__col"><h3>Company</h3><ul>
-          <li><a href="/pricing/">Pricing</a></li>
+        <div class="span-2 footer__col"><h3>Project</h3><ul>
+          <li><a href="${SOURCE}">Source code</a></li>
           <li><a href="/docs/run-a-challenge/">For candidates</a></li>
           <li><a href="/app/">Sign in</a></li>
         </ul></div>

@@ -13,7 +13,7 @@
 // judge, citation, fault, role.
 import data from "../../../lib/api/mocks/sessions.json" with { type: "json" };
 import { html, raw, type Raw } from "../html.ts";
-import { arrow, DEMO, MAIN_ACTION, type Page } from "../layout.ts";
+import { arrow, SOURCE, MAIN_ACTION, type Page } from "../layout.ts";
 import { FAULTS, ROLES, ROLE_TYPES, isLive, DIMENSION_LABELS } from "../../../lib/roles.ts";
 import { DEAL_HEADING, DEAL_LINE, dealCards } from "../../../islands/rubric-cards.ts";
 import { heroData } from "../../../islands/hero-data.ts";
@@ -62,7 +62,8 @@ function hero(): Raw {
         <a class="pill" href="#roles"><span>3 fault classes live: networking, process, config</span><span class="muted">See the roles</span></a>
         <h1 id="hero-h">Terminal hiring tests for engineers</h1>
         <p class="hero__lead">Candidates debug a broken service in a simulated shell. Six process scores, each citing the command behind it.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="${DEMO}">${MAIN_ACTION}${arrow}</a><a class="btn btn--secondary" href="/docs/run-a-challenge/">Try a challenge</a></div>
+        <div class="btn-row"><a class="btn btn--primary" href="${SOURCE}">${MAIN_ACTION}${arrow}</a><a class="btn btn--secondary" href="/docs/run-a-challenge/">Try a challenge</a></div>
+        <p class="hero__note muted">A student project, built in the open to learn how engineering work can be judged.</p>
       </div>
       <div class="hero__window" data-fx="painterly-landscape" data-fx-seed="7" role="img" aria-label="A recorded session: the assistant suggests restarting nginx, the candidate checks, sees the 502 is still there, finds nginx pointing at the wrong port, fixes it and passes the verifier">
         <div class="ly-piece term" aria-hidden="true">
@@ -174,7 +175,7 @@ function statement(): Raw {
         </div>
       </div>
     </div>
-    <script type="application/json" id="process-sheet">${raw(JSON.stringify(processSheet(DEMO)).replace(/</g, "\\u003c"))}</script>
+    <script type="application/json" id="process-sheet">${raw(JSON.stringify(processSheet(SOURCE)).replace(/</g, "\\u003c"))}</script>
   </section>`;
 }
 
@@ -261,7 +262,7 @@ function control(): Raw {
             <div class="rq__row"><span><b>Lucas Moreau</b> · overall 2.86</span><span class="rq__why">Borderline score (G4)</span></div>
             <div class="rq__row"><span><b>Jonas Lindqvist</b> · overall 2.92</span><span class="rq__why">Hint used (G4)</span></div>
           </div>
-          <a class="link" href="${DEMO}">Email us a question</a>
+          <a class="link" href="${SOURCE}/issues">Ask a question on GitHub</a>
         </div>
         <div class="faq span-6 start-7">
           ${qa.map(([q, a]) => html`<div class="faq__item"><h3>${q}</h3><p>${a}</p></div>`)}

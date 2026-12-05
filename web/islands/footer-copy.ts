@@ -1,6 +1,6 @@
 // The cinematic footer's words, shared by the island and the page generator. The generator writes the
 // page's own links and closing line as JSON beside the static footer; the island adds the rest from here.
-export type FooterLinkData = { label: string; href: string; icon?: "calendar" | "terminal"; accent?: boolean };
+export type FooterLinkData = { label: string; href: string; icon?: "calendar" | "terminal" | "code"; accent?: boolean };
 export type FooterData = { line: string; primary: FooterLinkData[]; secondary: FooterLinkData[] };
 
 export const FOOTER_HEADING = "Ready to test?";

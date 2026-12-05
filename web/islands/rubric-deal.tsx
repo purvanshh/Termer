@@ -52,7 +52,7 @@ function RubricDeal({ items, headroom }: { items: DealItem[]; headroom: number }
       cards={cards}
       columns={3}
       aspect={0.62}
-      radius={8}
+      radius={18}
       length={2}
       tint={t.tint}
       tintInk={t.ink}

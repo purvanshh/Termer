@@ -132,7 +132,7 @@ export interface EliasProps {
    * Roles, the hand-broken headline lines, the description and up to two actions. With `asHeading` the
    * headline is the page's h1 and the giant name a plain wordmark
    */
-  intro?: { roles: string[]; headline: string[]; description: string; actions?: EliasAction[]; asHeading?: boolean }
+  intro?: { roles: string[]; headline: string[]; description: string; actions?: EliasAction[]; asHeading?: boolean; note?: ReactNode }
   /** A cut-out portrait (transparent, cropped at the waist) */
   portrait?: { src: string; alt: string; width: number; height: number }
   /** Any figure in the portrait's place; wins over `portrait` */
@@ -881,6 +881,17 @@ const AuthorIntro = () => {
             )
           )}
         </m.div>
+      )}
+
+      {INTRO.note && (
+        <m.p
+          className='ea-intro-note text-ea-muted'
+          initial={{ opacity: 0 }}
+          animate={started ? { opacity: 1 } : undefined}
+          transition={reveal(reduceMotion, start + 0.8, 0.9)}
+        >
+          {INTRO.note}
+        </m.p>
       )}
     </div>
   )
@@ -1817,6 +1828,7 @@ const BLOCK_CSS = `
 .ea-intro-rule { width: 52px; height: 2px; margin: 0 0 22px; }
 .ea-intro-description { max-width: 300px; font-size: 15px; line-height: 1.55; margin: 0; }
 .ea-intro-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.ea-intro-note { margin: 18px 0 0; font-size: 13px; line-height: 1.5; max-width: 300px; }
 .ea-cta-quiet .ea-cta-mark { background: transparent; color: var(--color-ea-ink); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ea-ink) 30%, transparent); }
 
 .ea-book { grid-area: book; margin: 0; }

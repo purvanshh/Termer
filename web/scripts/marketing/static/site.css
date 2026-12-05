@@ -197,10 +197,6 @@ html.dark .badge--live { background: color-mix(in oklab, #55c785 20%, var(--bg))
 .replay-frame > .player { flex: 1; min-height: 0; }
 @media (max-width: 639px) { .replay-frame { padding: 12px; } }
 
-/* plans */
-.plan-lines { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); padding-top: var(--s-4); }
-.plan-lines li { padding-left: 22px; position: relative; }
-.plan-lines li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 8px; height: 2px; background: var(--muted); }
 
 /* the candidate doc */
 .cmdbox { margin-top: var(--s-5); display: inline-flex; align-items: center; height: 48px; padding: 0 var(--s-5); border-radius: var(--r-md); background: #12120f; color: #e6e5e1; border: 1px solid #2a2a23; font: 500 15px/1 var(--font-mono); }
@@ -228,8 +224,7 @@ code { font-family: var(--font-mono); font-size: .92em; }
 @media (max-width: 639px) { #steps .panel { --p-h: 168px; } }
 
 /* sections whose stacked content needs more room on the tablet or the phone (the one page-CSS rule each) */
-@media (min-width: 640px) and (max-width: 1023px) { #plans { --h: 2; } }
-@media (max-width: 639px) { #plans, #expect, #coverage, #steps { --hm: 2; } }
+@media (max-width: 639px) { #expect, #coverage, #steps { --hm: 2; } }
 /* the phone keeps the human-control section to one screen: the queue and the last question go */
 @media (max-width: 639px) { #control .faq__item:nth-child(n+3) { display: none; } }
 /* the phone's hero terminal: a short prompt and a smaller face, so no command wraps */
@@ -268,7 +263,7 @@ code { font-family: var(--font-mono); font-size: .92em; }
    through --deal-bg / --deal-ink / --deal-mute */
 .dc {
   --dc-bg: #1c1c19; --dc-ink: #e6e5e1; --dc-mute: #a3a199; --dc-line: rgb(230 229 225 / .12); --dc-chip: rgb(230 229 225 / .08);
-  position: relative; width: 100%; height: 100%; container-type: size; overflow: hidden; border-radius: var(--radius, 8px);
+  position: relative; width: 100%; height: 100%; container-type: size; overflow: hidden; border-radius: var(--radius, 18px);
   background: var(--deal-bg, var(--dc-bg)); color: var(--deal-ink, var(--dc-ink));
   box-shadow: inset 0 0 0 1px var(--dc-line);
 }
@@ -278,7 +273,7 @@ html:not(.dark) .dc { --dc-bg: #f4f3f0; --dc-ink: #26251e; --dc-mute: #55534b; -
 .dc__dim { font: 500 5.4cqw/1.1 var(--font-display); letter-spacing: -0.02em; }
 .dc__score { font: 500 10cqw/0.9 var(--font-display); letter-spacing: -0.04em; }
 .dc__score i { font-style: normal; font-size: .42em; color: var(--deal-mute, var(--dc-mute)); margin-left: .1em; letter-spacing: 0; }
-.dc__cmd { display: flex; gap: 2.4cqw; align-items: baseline; padding: 2.4cqw 3cqw; border-radius: 1.6cqw; background: var(--dc-chip); font: 400 3.5cqw/1.35 var(--font-mono); overflow: hidden; }
+.dc__cmd { display: flex; gap: 2.4cqw; align-items: baseline; padding: 2.4cqw 3cqw; border-radius: 2.6cqw; background: var(--dc-chip); font: 400 3.5cqw/1.35 var(--font-mono); overflow: hidden; }
 .dc__cmd .dc__seq { flex: none; font-weight: 500; }
 .dc__cmd .dc__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dc__ev { margin: auto 0 0; font: 400 3.9cqw/1.42 var(--font-text); color: var(--deal-mute, var(--dc-mute)); }
@@ -478,6 +473,8 @@ html.dark .hero--ea .ea-hero { --color-ea-sheet: #22221f; --color-ea-envelope: #
 .hero--ea .ea-book-inside-title { font-size: 6.4cqh; }
 .hero--ea .ea-book-page-text { font-size: 3.3cqh; line-height: 1.45; }
 .hero--ea .ea-intro-actions { gap: 12px; margin-top: 28px; }
+.hero--ea .ea-intro-note { font-size: 13px; margin-top: 20px; }
+.hero__note { font-size: var(--t-small); margin-top: var(--s-4); }
 .hero--ea .ea-letter-stamp { transform: none; }
 .hero--ea .ea-letter-stamp.is-pressed { transform: scale(0.86); }
 .hero--ea .ea-intro-roles, .hero--ea .ea-letter-eyebrow, .hero--ea .ea-letter-meta { font-family: var(--font-mono); font-weight: 500; }
@@ -498,6 +495,7 @@ html.dark .hero--ea .ea-hero { --color-ea-sheet: #22221f; --color-ea-envelope: #
   .hero--ea .ea-hero { --ea-last-u: 70; --ea-head-u: 160; --ea-intro-u: 300; }
   .hero--ea .ea-canvas { --ea-figure-ratio: 0.5 !important; }
   .hero--ea .ea-socials { display: none; }
+  .hero--ea .ea-book-topics { display: none; }
 }
 /* phones and tablets: the name over a sheet of paper the terminal stands on, clear of the letters */
 @media (max-width: 1023px), (max-aspect-ratio: 5/4) {
@@ -566,3 +564,13 @@ html.dark .hero--ea .ea-hero { --color-ea-sheet: #22221f; --color-ea-envelope: #
   background: #2456d6; color: #fff; font-size: 2.4cqw; line-height: 1.75;
 }
 .tf__cite b { font-weight: 500; opacity: 0.85; }
+/* a phone: the hero holds one screen, so the runbooks wait for the roles section and the window shows its
+   first eight lines */
+@media (max-width: 639px) {
+  .hero--ea .ea-book { display: none; }
+  .hero--ea .ea-figure::after { height: 56cqw; margin-top: 3cqw; }
+  .hero--ea .tf__ln:nth-child(n + 9):not(:last-child) { display: none; }
+  .hero--ea .ea-canvas { row-gap: 18px; }
+  .hero--ea .ea-stage { padding-block: 8px 24px; }
+  .hero--ea .ea-intro-actions { margin-top: 20px; }
+}

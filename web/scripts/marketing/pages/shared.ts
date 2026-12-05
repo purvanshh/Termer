@@ -2,7 +2,7 @@
 // rationale card.
 import data from "../../../lib/api/mocks/sessions.json" with { type: "json" };
 import { html, type Raw } from "../html.ts";
-import { arrow, DEMO, MAIN_ACTION } from "../layout.ts";
+import { arrow, SOURCE, MAIN_ACTION } from "../layout.ts";
 import { DIMENSION_LABELS } from "../../../lib/roles.ts";
 import type { CommandEvent, Dimension } from "../../../lib/api/types.ts";
 
@@ -53,7 +53,7 @@ export function splitHero(opts: { h1: string; lead: Raw | string; secondary?: { 
           <h1 id="hero-h">${opts.h1}</h1>
           <p class="t-lead">${opts.lead}</p>
           <div class="btn-row">
-            <a class="btn btn--primary" href="${DEMO}">${MAIN_ACTION}${arrow}</a>
+            <a class="btn btn--primary" href="${SOURCE}">${MAIN_ACTION}${arrow}</a>
             ${opts.secondary ? html`<a class="btn btn--secondary" href="${opts.secondary.href}">${opts.secondary.label}</a>` : ""}
           </div>
         </div>
