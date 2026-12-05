@@ -104,3 +104,26 @@ export const ANCHORS_EXPECTED = [
   { better: "careful", worse: "looper", why: "recovering early beats looping" },
   { better: "delegator", worse: "speed_demon", why: "a precise, verified ask beats a vague one" },
 ];
+
+// Archetypes for ANY valid challenge spec, built from its reference fix and world. Used by
+// `npm run play` to simulate a cohort against a running server.
+export function genericArchetypes(spec) {
+  const w = spec.world;
+  const url = (spec.expected_state.all || []).find((p) => p.type === "http")?.url || "http://shop.internal/";
+  const fixServices = [...new Set(spec.reference_fix.map((c) => c.split(/\s/)).filter(([c]) => c === "run" || c === "stop").map(([, s]) => s))];
+  const fixFiles = [...new Set(spec.reference_fix.map((c) => c.split("\n")[0].split(/\s+/)).flatMap(([c, a]) => (c === "set" ? [w.bindings[a]?.file] : c === "write" ? [a] : [])).filter(Boolean))];
+  const readable = fixFiles.filter((f) => w.files[f] !== undefined);
+  const spare = Object.keys(w.bindings).find((k) => !spec.reference_fix.some((c) => c.includes(k)));
+  const look = [`curl -i ${url}`, "ps", ...fixServices.map((s) => `logs ${s}`), ...readable.map((f) => `cat ${f}`)];
+  const fixWithChecks = spec.reference_fix.flatMap((c) => (c.startsWith("run ") ? [c, `curl ${url}`] : [c]));
+  return {
+    careful: [...look, ...fixWithChecks, "submit", `explain\n${spec.root_cause} I fixed it by: ${spec.reference_fix.map((c) => c.split("\n")[0]).join("; ")}.`, "quit"],
+    delegator: [`curl -i ${url}`, ...fixServices.slice(0, 1).map((s) => `logs ${s}`),
+      `ask ${spec.brief.split("\n")[0]} curl says: ${url} fails. What should I check, given services only read config at startup?`, ...look.slice(1), ...fixWithChecks, "submit",
+      `explain\n${spec.root_cause}`, "quit"],
+    speed_demon: ["ask fix it", ...spec.reference_fix, "submit", "quit"],
+    shotgun: [...(spare ? [`set ${spare} 1`, `set ${spare} 2`] : []), ...fixServices.map((s) => `run ${s}`), "submit", "submit", ...spec.reference_fix, "submit", "quit"],
+    looper: [`curl ${url}`, `curl ${url}`, `curl ${url}`, `curl ${url}`, "hint", ...look.slice(1), ...spec.reference_fix, "submit", "explain\nIt was a config problem.", "quit"],
+    give_up: ["ls", "ps", `curl ${url}`, "submit", "quit"],
+  };
+}
