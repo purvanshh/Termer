@@ -2,7 +2,7 @@
 // Tailwind stylesheet compiled from the island components only (no preflight, so the kit keeps its base).
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -11,6 +11,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export async function buildIslands() {
   // the islands share one copy of React (and motion) through split chunks; old chunks go first
   const out = join(root, "public/islands");
+  // public/islands is generated (and gitignored), so a fresh clone does not have it yet
+  mkdirSync(out, { recursive: true });
   for (const f of readdirSync(out, { withFileTypes: true })) if (f.isFile() && f.name.startsWith("chunk-")) rmSync(join(out, f.name));
   await build({
     absWorkingDir: root,
