@@ -17,7 +17,7 @@ new_sqlite_classes = ["ArenaSession"]
 [[d1_databases]]
 binding = "DB"
 database_name = "termer"
-database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+database_id = "e1dcaba4-d408-4720-8f15-ab0466c73cb1"
 migrations_dir = "migrations"
 
 # Optional: Workers AI embeddings for hybrid rubric retrieval (BM25 + dense, fused with RRF).

@@ -2,8 +2,14 @@
 
 **Terminal-native engineering assessments, by purvansh.**
 
+Try it now: it runs live at [termer.termer.workers.dev](https://termer.termer.workers.dev).
+
+```bash
+curl -sL termer.termer.workers.dev | bash               # macOS, Linux, WSL
 ```
-curl -sL termer.example.com | bash
+
+```powershell
+irm https://termer.termer.workers.dev/ps | iex          # Windows PowerShell
 ```
 
 Candidates get a tiny shell, then a broken system: a simulated machine with services, config files and logs. They diagnose and fix it with a small set of commands, optionally with an AI assistant. `submit` runs a deterministic verifier. Then an LLM judge scores *how they worked* on six process dimensions, citing the exact commands behind every score, and a human makes every decision.
@@ -37,7 +43,7 @@ PASS ✓  The system is healthy.
 
 | Layer | What it does |
 | --- | --- |
-| **Front door** | `curl -sL <host> \| bash` serves a plain bash script (works on macOS's stock bash 3.2). Pages, hidden commands, consent, a short intake. Role-specific links: `/r/<role>`. |
+| **Front door** | `curl -sL <host> \| bash` (or `irm https://<host>/ps \| iex` on Windows) serves a plain bash script (or its PowerShell twin) (works on macOS's stock bash 3.2). Pages, hidden commands, consent, a short intake. Role-specific links: `/r/<role>`. |
 | **Simulated shell** | A deterministic world model (files, config bindings, services, HTTP, logs) running in a Durable Object per session. Same state in, same output out. No containers. |
 | **Verifier** | `submit` evaluates outcome predicates (HTTP status, service state, file contents). Never an LLM. Never says which check failed. |
 | **Assistant** | `ask` calls a model that sees the brief and the command list, never the machine or the answer. Budgeted per session. |
@@ -89,7 +95,7 @@ npx wrangler secret put ADMIN_TOKEN         # long random string: dashboard acce
 npx wrangler secret put ANTHROPIC_API_KEY   # optional: real agents instead of mock mode
 ```
 
-Then `curl -sL termer.<your-subdomain>.workers.dev | bash`. For your own domain, uncomment `routes` in `wrangler.toml`. Until `TERMER_SECRET` is set, the arena politely refuses to start sessions.
+Then `curl -sL termer.<your-subdomain>.workers.dev | bash` (Windows: `irm https://termer.<your-subdomain>.workers.dev/ps | iex`). For your own domain, uncomment `routes` in `wrangler.toml`. Until `TERMER_SECRET` is set, the arena politely refuses to start sessions.
 
 Optional: `RESULTS_WEBHOOK_URL` receives a JSON row whenever a session is scored (ATS, Slack, Zapier). Uncomment the `[ai]` binding in `wrangler.toml` to add dense embeddings to rubric retrieval.
 
@@ -97,7 +103,7 @@ Optional: `RESULTS_WEBHOOK_URL` receives a JSON row whenever a session is scored
 
 Everything candidates see is in **[`termer.config.js`](termer.config.js)**: company, role, logo, pages, hidden commands, intake questions, closing lines, theme, and the `arena` section (roles, fault classes, difficulty, score weights, time limit, `ask` budget, per-session cost cap, retention, auto-promotion policies). The [config reference](docs/CONFIG.md) covers every option. `npm run preview` prints the finished script.
 
-Roles can also be created in the dashboard. Share `curl -sL <host>/r/<role> | bash` for a role-specific challenge.
+Roles can also be created in the dashboard. Share `curl -sL <host>/r/<role> | bash` (Windows: `irm https://<host>/r/<role>/ps | iex`) for a role-specific challenge.
 
 ## Models and cost
 

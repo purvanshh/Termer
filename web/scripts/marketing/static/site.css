@@ -215,6 +215,10 @@ html.dark .badge--live { background: color-mix(in oklab, #55c785 20%, var(--bg))
 /* the candidate doc */
 .cmdbox { margin-top: var(--s-5); display: inline-flex; align-items: center; height: 48px; padding: 0 var(--s-5); border-radius: var(--r-md); background: #12120f; color: #e6e5e1; border: 1px solid #2a2a23; font: 500 15px/1 var(--font-mono); }
 .cmdbox code::before { content: "$ "; color: #8d8b83; }
+/* one command a line: macOS/Linux, then Windows PowerShell under it */
+.cmdbox { display: flex; width: fit-content; max-width: 100%; min-height: 48px; height: auto; padding-block: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.cmdbox + .cmdbox { margin-top: var(--s-2); }
+.cmdbox--ps code::before { content: "PS> "; }
 .consent { width: 100%; padding: 20px 22px; font: 400 14px/1.55 var(--ui-font); color: var(--u-ink); }
 .consent p { margin: 0 0 10px; }
 .consent__title { font-weight: 500; font-size: 15px; }

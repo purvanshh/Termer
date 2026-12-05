@@ -160,8 +160,9 @@ export function docs(): Page {
       <div class="hero-copy span-6">
         <h1 id="hero-h">Run a Termer challenge</h1>
         <p class="t-lead">One command opens a simulated machine with something broken. You have up to 45 minutes to find out why and fix it, with an AI assistant if you want one.</p>
-        <div class="cmdbox"><code>curl -sL termer.example | bash</code></div>
-        <p class="t-small muted">Your hiring team sends the exact command. Read the script first by running it without <code>| bash</code>.</p>
+        <div class="cmdbox"><code>curl -sL termer.termer.workers.dev | bash</code></div>
+        <div class="cmdbox cmdbox--ps"><code>irm https://termer.termer.workers.dev/ps | iex</code></div>
+        <p class="t-small muted">The first runs in any macOS or Linux terminal, the second in Windows PowerShell. A hiring team sends a link for its role. Read the script first by running it without <code>| bash</code> or <code>| iex</code>.</p>
       </div>
       <div class="hero-visual frame frame--lit span-6 start-7" role="img" aria-label="The start of a challenge: the brief, then the first commands">
         <div class="stage"><div class="at-rise to-edge hero-term" style="--w: 560px; --ay: 48px">${terminal("termer", "challenge", first)}</div></div>
