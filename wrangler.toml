@@ -36,8 +36,8 @@ crons = ["0 3 * * *"]
 #   { pattern = "termer.example.com", custom_domain = true }
 # ]
 
-# Lets the Worker import the script template and the dashboard as plain text.
+# Lets the Worker import the script templates (bash and PowerShell) and the dashboard as plain text.
 [[rules]]
 type = "Text"
-globs = ["**/*.sh", "**/*.html"]
+globs = ["**/*.sh", "**/*.ps1", "**/*.html"]
 fallthrough = true

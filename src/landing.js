@@ -2,7 +2,7 @@
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-export function landingPage({ config, run }) {
+export function landingPage({ config, run, runWindows }) {
   const title = `${config.company.name} · ${config.role.title}`;
   return `<!doctype html>
 <html lang="en">
@@ -24,6 +24,7 @@ h1 { font-size: clamp(30px, 6vw, 46px); line-height:1.08; margin: 14px 0 12px; l
 .term { background:var(--term); color:var(--termfg); border-radius:12px; padding:18px 20px; font: 15px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; box-shadow: 0 1px 0 var(--line), 0 18px 40px -24px rgba(0,0,0,.45); overflow-x:auto; }
 .term .p { color: var(--termdim); user-select:none; }
 .row { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.row + .row { margin-top: 10px; }
 .cmd { white-space: nowrap; }
 button { font: 600 13px ui-monospace, Menlo, monospace; background: transparent; color: var(--termfg); border:1px solid #33413b; border-radius:8px; padding:7px 12px; cursor:pointer; }
 button:hover { border-color: var(--accent); color: var(--accent); }
@@ -48,7 +49,8 @@ footer a { color: inherit; }
   <p class="lede">A broken system, a terminal and up to 45 minutes. No CV, no take-home. We look at how you work: how you inspect, verify, delegate and recover.</p>
 
   <div class="term">
-    <div class="row"><span class="cmd"><span class="p">$ </span><span id="cmd">${esc(run)}</span></span><button id="copy" type="button">copy</button></div>
+    <div class="row"><span class="cmd"><span class="p">$ </span><span class="c">${esc(run)}</span></span><button class="copy" type="button">copy</button></div>
+    ${runWindows ? `<div class="row row--win"><span class="cmd"><span class="p">PS&gt; </span><span class="c">${esc(runWindows)}</span></span><button class="copy" type="button">copy</button></div>` : ""}
     <div class="demo"><span class="p">termer ~ $</span> <b>challenge</b>
 <span class="p">arena $</span> <b>curl -i http://shop.internal/</b>
 HTTP/1.1 502 Bad Gateway
@@ -57,7 +59,7 @@ connect() failed (111: Connection refused) while connecting to upstream
 <span class="p">arena $</span> <b>submit</b>
 <span class="ok">PASS ✓  The system is healthy.</span></div>
   </div>
-  <p class="note">Want to read the script first? Run it without <code>| bash</code>. It installs nothing and reads none of your files.</p>
+  <p class="note">macOS and Linux: the first line, in any terminal. Windows: the second, in PowerShell. Want to read the script first? Run it without <code>| bash</code> (or <code>| iex</code>). It installs nothing and reads none of your files.</p>
 
   <div class="grid">
     <div class="card"><h3>Simulated, but real debugging</h3><p>A deterministic model of services and config files. Same state in, same output out, every time.</p></div>
@@ -69,9 +71,9 @@ connect() failed (111: Connection refused) while connecting to upstream
   <footer><span>Termer by purvansh</span><span>Recruiters: <a href="/admin">dashboard</a></span></footer>
 </main>
 <script>
-document.getElementById("copy").addEventListener("click", async (e) => {
-  try { await navigator.clipboard.writeText(document.getElementById("cmd").textContent); e.target.textContent = "copied"; setTimeout(() => (e.target.textContent = "copy"), 1500); }
-  catch { e.target.textContent = "select + copy"; }
+for (const b of document.querySelectorAll(".copy")) b.addEventListener("click", async (e) => {
+  try { await navigator.clipboard.writeText(b.closest(".row").querySelector(".c").textContent); b.textContent = "copied"; setTimeout(() => (b.textContent = "copy"), 1500); }
+  catch { b.textContent = "select + copy"; }
 });
 </script>
 </body>

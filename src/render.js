@@ -170,6 +170,89 @@ export function runCommand(origin, role) {
   return `curl -sL ${host}${role ? `/r/${role}` : ""} | bash`;
 }
 
+// The Windows twin: PowerShell has no bash, so it fetches the PowerShell client (src/termer.ps1)
+export function runCommandWindows(origin, role) {
+  return `irm ${origin}${role ? `/r/${role}` : ""}/ps | iex`;
+}
+
+// What both clients show, taken from the config once
+function scriptData(c, { role, settings } = {}) {
+  const msg = { ...DEFAULT_MESSAGES, ...c.messages };
+  const a = settings || arenaSettings(c);
+  const practice = a.practice !== false;
+  return {
+    msg, practice,
+    theme: { ...DEFAULT_THEME, ...c.theme },
+    ck: checks(c),
+    pages: [{ command: "help", body: helpPage(c, practice) }, ...(c.pages || [])],
+    consent: (a.consent || []).map((l) => l.replace("{retention}", String(a.retentionDays ?? 90))),
+    words: practice ? /\b(challenge|practice|help)\b/ : /\b(challenge|help)\b/,
+    role: role || "",
+  };
+}
+
+// The PowerShell client. The whole config goes in as one line of JSON inside a single-quoted here-string,
+// which PowerShell never expands, so nothing from the config can run as code. Non-ASCII is escaped, so the
+// script is plain ASCII however Windows PowerShell 5.1 decodes the download.
+export function renderPowerShell(template, c, origin, { role, settings } = {}) {
+  const d = scriptData(c, { role, settings });
+  const begin = d.msg.begin.split(d.words).filter(Boolean)
+    .map((t) => ({ t, a: /^(challenge|practice|help)$/.test(t) && (d.practice || t !== "practice") }));
+  const data = {
+    api: origin,
+    run: runCommandWindows(origin, role),
+    role: d.role,
+    practice: d.practice,
+    prompt: c.company.prompt,
+    title: `${c.company.name} · ${c.role.title}`,
+    details: c.role.details || "",
+    website: c.company.website || "",
+    theme: d.theme,
+    msg: d.msg,
+    begin,
+    consent: d.consent,
+    questions: c.questions.map((x) => ({
+      key: x.key, label: x.label, type: x.type, prompt: x.prompt, hint: x.hint || "",
+      options: x.type === "choice" ? x.options : [], max: x.max || 0, min: x.min || 0, words: x.words || 0,
+      required: x.required !== false, prose: x.type === "text" && x.prose !== false,
+    })),
+    junk: d.ck.junk.join(" "),
+    disposable: d.ck.disposable.join(" "),
+    maxLinks: d.ck.maxLinks,
+    logo: c.logo && c.logo.trim() ? lines(c.logo) : [],
+    intro: lines((c.intro || []).join("\n")),
+    nextSteps: c.nextSteps.map((x) => "→ " + x),
+    closing: c.closing ? lines(c.closing) : [],
+    pages: Object.fromEntries(d.pages.map((p) => [p.command, lines(p.body)])),
+    hidden: (c.hiddenCommands || []).map((h) => {
+      const runs = [].concat(h.run).map(norm);
+      return { runs, reply: lines(h.reply), id: h.id || tag(runs[0].replace(/\*$/, "")) || "egg" };
+    }),
+  };
+  const json = JSON.stringify(data).replace(/[\u007f-\uffff]/g, (ch) => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+  const header = [
+    "# ------------------------------------------------------------------",
+    `#  ${c.company.name} - ${c.role.title}`,
+    "#",
+    "#  You're reading the script before running it. Good instinct.",
+    "#",
+    "#  What it does: shows a tiny shell. `challenge` asks a few intake",
+    `#  questions, then runs a simulated debugging session against ${origin}:`,
+    "#  each command you type there is sent to the server and recorded.",
+    "#  What it doesn't do: install anything, read or write your files, or",
+    "#  keep running after you're done.",
+    "#",
+    `#  Run it (PowerShell):   ${runCommandWindows(origin, role)}`,
+    "#",
+    "#  Termer by purvansh",
+    "# ------------------------------------------------------------------",
+  ].join("\n").replace(/[^\x00-\x7e]/g, "-");
+  return template
+    .replace(/^#: .*\n(\n)?/gm, "")
+    .replace("__HEADER__", () => header)
+    .replace("__CONFIG__", () => json);
+}
+
 export function renderScript(template, c, origin, { role, settings } = {}) {
   const Q = c.questions;
   const run = runCommand(origin, role);
