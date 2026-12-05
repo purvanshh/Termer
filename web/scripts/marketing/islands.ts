@@ -16,7 +16,7 @@ export async function buildIslands() {
   for (const f of readdirSync(out, { withFileTypes: true })) if (f.isFile() && f.name.startsWith("chunk-")) rmSync(join(out, f.name));
   await build({
     absWorkingDir: root,
-    entryPoints: ["islands/hero-termer.tsx", "islands/rubric-deal.tsx", "islands/process-aperture.tsx", "islands/footer-reveal.tsx"],
+    entryPoints: ["islands/hero-termer.tsx", "islands/rubric-deal.tsx", "islands/process-aperture.tsx", "islands/footer-reveal.tsx", "islands/roles-metal.tsx"],
     outdir: "public/islands",
     bundle: true,
     splitting: true,
