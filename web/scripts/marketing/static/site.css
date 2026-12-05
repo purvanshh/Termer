@@ -98,7 +98,10 @@ html:not(.dark) .theme-toggle .tt-moon { display: block; }
 .logp .ln { white-space: pre-wrap; overflow-wrap: anywhere; display: flex; justify-content: space-between; gap: 10px; }
 .logp .ln > .s { flex: none; }
 .logp .ln + .ln { margin-top: 2px; }
-.logp .c::before { content: "$ "; color: #8d8b83; }
+/* a command line reads as a prompt: "$", one space, the command; a seq tag, when there is one, sits at the right */
+.logp .ln.c { justify-content: flex-start; gap: 0; }
+.logp .ln.c > .s { margin-left: auto; padding-left: 10px; }
+.logp .c::before { content: "$"; margin-right: 1ch; flex: none; color: #8d8b83; }
 .logp .o { color: #a3a199; }
 .logp .a { color: #9db6ff; }
 .logp .p { color: #6fd69a; }
@@ -136,6 +139,13 @@ html:not(.dark) .theme-toggle .tt-moon { display: block; }
 /* card groups: one panel height each (sections-library.md: one --p-h per group) */
 #rubric .panel { --p-h: 206px; }
 #roles .panel { --p-h: 128px; }
+/* three-up rows share their tracks (title, line, panel), so a line that wraps further pushes every panel in the row down together */
+@media (min-width: 1024px) {
+  /* one panel height for both rows, so all six cards come out the same size */
+  #roles .grid { --roles-p: clamp(340px, 30vw - 20px, 420px); grid-auto-rows: auto auto var(--roles-p); align-content: start; }
+  #roles .grid > .card { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; align-content: stretch; }
+  #roles .grid > .card > .panel { align-self: stretch; }
+}
 /* the tablet and the phone stack one card a row: shorter panels keep each section within two screens,
    and the phone drops the card line (the judge's note in the panel says it) */
 /* the log sits in the middle of its panel, where the kit's vignette calms the ground */
