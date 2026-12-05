@@ -230,3 +230,84 @@ async function label(env, sid, body, reviewer) {
     .bind(uuid(), sid, reviewer, J(scores), clip(body.note || "", 1000), now()).run();
   return { ok: true };
 }
+
+async function listChallenges(env) {
+  return rows(await env.DB.prepare(`SELECT id, source, template_id, parent_id, fault_class, difficulty, title, status, validation, rating, plays, passes, hinted, health, reason, created_at, updated_at
+    FROM challenges ORDER BY CASE status WHEN 'validated' THEN 0 WHEN 'live' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END, created_at DESC`).all());
+}
+
+async function challengeDetail(env, id) {
+  const c = await getChallenge(env, id);
+  if (!c) throw new Error("no such challenge");
+  const spec = c.spec || (c.template_id ? instantiate(c.template_id, 1) : null);
+  return { ...c, spec, example_seed: c.spec ? null : 1 };
+}
+
+async function generate(env, body, settings) {
+  const role = (await getRole(env, body.role_id || settings.defaultRole)) || null;
+  const fc = FAULT_CLASSES.includes(body.fault_class) ? body.fault_class : role?.fault_classes?.[0] || "networking";
+  const g = await generateChallenge({ llm: makeLLM(env), role, fault_class: fc, difficulty: Number(body.difficulty) || role?.difficulty || 2, seed: Math.floor(Math.random() * 1e9) });
+  const status = !g.validation.ok ? "rejected" : settings.autoPromoteChallenges && g.source !== "canned_fallback" ? "live" : "validated";
+  const id = await insertChallenge(env, { source: g.source, spec: g.spec, status, validation: { ...g.validation, attempts: g.attempts }, reason: "generated from the dashboard" });
+  return { id, status, source: g.source, validation: g.validation, attempts: g.attempts, cost_usd: g.cost_usd, title: g.spec.title };
+}
+
+async function judgeOverview(env) {
+  const versions = await judgeVersions(env);
+  const results = rows(await env.DB.prepare(`SELECT judge_version, shadow, COUNT(*) n, AVG(overall) avg_overall, AVG(confidence) avg_confidence, AVG(faithfulness) faithfulness, SUM(cost_usd) cost
+    FROM judge_results GROUP BY judge_version, shadow`).all());
+  return { versions: versions.map((v) => ({ ...v, clause_count: (v.clauses || []).filter((c) => !c.retired).length })), results };
+}
+
+async function saveRole(env, b) {
+  if (!/^[a-z][a-z0-9-]{0,30}$/.test(b.id || "")) throw new Error("id must be lowercase letters, digits or -");
+  if (!b.name) throw new Error("name is required");
+  const fcs = (b.fault_classes || []).filter((f) => FAULT_CLASSES.includes(f));
+  if (!fcs.length) throw new Error(`pick at least one fault class (${FAULT_CLASSES.join(", ")})`);
+  const weights = { ...DEFAULT_WEIGHTS };
+  for (const d of DIMENSIONS) if (Number.isFinite(Number(b.weights?.[d]))) weights[d] = Math.max(0, Math.min(5, Number(b.weights[d])));
+  await env.DB.prepare(`INSERT INTO roles (id, name, stack, seniority, fault_classes, difficulty, weights, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+    ON CONFLICT(id) DO UPDATE SET name = excluded.name, stack = excluded.stack, seniority = excluded.seniority, fault_classes = excluded.fault_classes,
+      difficulty = excluded.difficulty, weights = excluded.weights, active = 1`)
+    .bind(b.id, clip(b.name, 80), clip(b.stack || "", 120), clip(b.seniority || "", 30), J(fcs), Math.max(1, Math.min(5, Number(b.difficulty) || 2)), J(weights), now()).run();
+  return { ok: true };
+}
+
+function csvCell(v) {
+  let s = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  if (/^[=+\-@]/.test(s)) s = "'" + s; // formula-safe in spreadsheets
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+async function exportCsv(env) {
+  const list = rows(await env.DB.prepare(`SELECT s.*, c.title challenge_title FROM sessions s LEFT JOIN challenges c ON c.id = s.challenge_id ORDER BY s.created_at`).all());
+  const latest = rows(await env.DB.prepare(`SELECT j.session_id, j.scores FROM judge_results j JOIN (SELECT session_id, MAX(created_at) m FROM judge_results WHERE shadow = 0 GROUP BY session_id) x
+    ON x.session_id = j.session_id AND x.m = j.created_at`).all());
+  const scoreBy = Object.fromEntries(latest.map((r) => [r.session_id, r.scores || {}]));
+  const decisions = rows(await env.DB.prepare(`SELECT o.session_id, o.decision, o.reviewer FROM overrides o JOIN (SELECT session_id, MAX(created_at) m FROM overrides GROUP BY session_id) x
+    ON x.session_id = o.session_id AND x.m = o.created_at`).all());
+  const decBy = Object.fromEntries(decisions.map((d) => [d.session_id, d]));
+  const cols = ["id", "created_at", "mode", "role_id", "name", "email", "status", "passed", "overall", ...DIMENSIONS, "review_status", "decision", "reviewer",
+    "challenge_title", "fault_class", "difficulty", "submits", "hints_used", "ask_count", "elapsed_minutes", "cost_usd", "flags"];
+  const out = [cols.join(",")];
+  for (const s of list) {
+    const sc = scoreBy[s.id] || {};
+    const r = { ...s, name: s.intake?.name, email: s.intake?.email, ...Object.fromEntries(DIMENSIONS.map((d) => [d, sc[d]])), decision: decBy[s.id]?.decision, reviewer: decBy[s.id]?.reviewer,
+      flags: (s.flags || []).map((f) => f.type).join(" ") };
+    out.push(cols.map((c) => csvCell(r[c])).join(","));
+  }
+  return new Response(out.join("\r\n") + "\r\n", { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="termer-sessions.csv"` } });
+}
+
+// Human-labeled sessions in the format `npm run calibrate` reads (calibration/golden.json).
+async function goldenExport(env) {
+  const out = [];
+  for (const l of await labeledSessions(env, { limit: 500 })) {
+    try {
+      const snap = await (await env.ARENA.get(env.ARENA.idFromName(l.session_id)).fetch("https://do/state")).json();
+      if (!snap.spec) continue;
+      out.push({ session_id: l.session_id, spec: snap.spec, summary: snap.summary, events: await sessionEvents(env, l.session_id), human: l.scores, rater: l.rater, note: l.note });
+    } catch { /* purged */ }
+  }
+  return out;
+}
