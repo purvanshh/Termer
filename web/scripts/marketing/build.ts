@@ -25,5 +25,8 @@ for (const f of ["site.css", "site.js"]) copyFileSync(join(here, "static", f), j
 // still frames of the roles' liquid metal: the ground before its shader mounts and wherever WebGL is refused
 mkdirSync(join(pub, "metal"), { recursive: true });
 for (const f of readdirSync(join(here, "static", "metal"))) copyFileSync(join(here, "static", "metal", f), join(pub, "metal", f));
+// the launch film and its poster (the one file of video/ that ships; the rest of video/ is ignored)
+mkdirSync(join(pub, "film"), { recursive: true });
+for (const f of readdirSync(join(here, "static", "film"))) copyFileSync(join(here, "static", "film", f), join(pub, "film", f));
 await buildIslands();
 console.log(`marketing: ${pages.length} page(s) → public/ (${pages.map((p) => p.path).join(" ")})`);
