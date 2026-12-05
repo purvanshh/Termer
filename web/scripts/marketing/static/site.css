@@ -574,3 +574,18 @@ html.dark .hero--ea .ea-hero { --color-ea-sheet: #22221f; --color-ea-envelope: #
   .hero--ea .ea-stage { padding-block: 8px 24px; }
   .hero--ea .ea-intro-actions { margin-top: 20px; }
 }
+
+/* ---------- the roles' liquid-metal panels (islands/roles-metal.tsx) ----------
+   The shader is the panel's ground, under the terminal fragment and inside the panel's own corners; the lit
+   sand stays beneath it as the ground before it mounts and wherever WebGL is refused. */
+#roles .panel--metal { position: relative; isolation: isolate; overflow: hidden; }
+#roles .panel--metal > .metal { position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+#roles .panel--metal > .metal.is-live { pointer-events: auto; }
+#roles .panel--metal > .metal .metal__surface { position: absolute; inset: 0; }
+/* the still: a frame of the same metal, the panel's ground until its shader mounts (the island sets the same
+   still on the shader itself, under its canvas, so a refused shader still shows the picture) */
+#roles .panel--metal > .metal { background: #2a2925 url(/metal/metal-dark.jpg) center / cover no-repeat; }
+html:not(.dark) #roles .panel--metal > .metal { background: #8a877f url(/metal/metal-light.jpg) center / cover no-repeat; }
+#roles .panel--metal > .stage { z-index: 1; pointer-events: none; }
+#roles .panel--metal > .stage .logp { pointer-events: auto; box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.06); }
+#roles .panel--metal > .metal.metal--flip .metal__surface { transform: scaleX(-1); }
